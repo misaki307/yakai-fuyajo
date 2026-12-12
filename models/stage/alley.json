@@ -1,0 +1,288 @@
+{
+ "grid": {
+  "x0": -8,
+  "z0": -31,
+  "w": 64,
+  "h": 169,
+  "cell": 0.25
+ },
+ "bounds": [
+  -7.53,
+  -31.0,
+  7.52,
+  11.0
+ ],
+ "lights": [
+  {
+   "name": "Shop spill",
+   "type": "POINT",
+   "pos": [
+    -2.234,
+    2.35,
+    2.0
+   ],
+   "color": [
+    1.0,
+    0.59,
+    0.25
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.001",
+   "type": "POINT",
+   "pos": [
+    -2.135,
+    2.35,
+    -3.3
+   ],
+   "color": [
+    0.35,
+    0.77,
+    0.65
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.002",
+   "type": "POINT",
+   "pos": [
+    -2.175,
+    2.35,
+    -8.6
+   ],
+   "color": [
+    1.0,
+    0.59,
+    0.25
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.003",
+   "type": "POINT",
+   "pos": [
+    -2.159,
+    2.35,
+    -13.9
+   ],
+   "color": [
+    1.0,
+    0.59,
+    0.25
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.004",
+   "type": "POINT",
+   "pos": [
+    -2.28,
+    2.35,
+    -19.2
+   ],
+   "color": [
+    0.35,
+    0.77,
+    0.65
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.005",
+   "type": "POINT",
+   "pos": [
+    -2.218,
+    2.35,
+    -24.5
+   ],
+   "color": [
+    1.0,
+    0.59,
+    0.25
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.006",
+   "type": "POINT",
+   "pos": [
+    2.256,
+    2.35,
+    2.0
+   ],
+   "color": [
+    1.0,
+    0.59,
+    0.25
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.007",
+   "type": "POINT",
+   "pos": [
+    2.261,
+    2.35,
+    -3.3
+   ],
+   "color": [
+    0.35,
+    0.77,
+    0.65
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.008",
+   "type": "POINT",
+   "pos": [
+    2.125,
+    2.35,
+    -8.6
+   ],
+   "color": [
+    1.0,
+    0.59,
+    0.25
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.009",
+   "type": "POINT",
+   "pos": [
+    2.271,
+    2.35,
+    -13.9
+   ],
+   "color": [
+    1.0,
+    0.59,
+    0.25
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.010",
+   "type": "POINT",
+   "pos": [
+    2.215,
+    2.35,
+    -19.2
+   ],
+   "color": [
+    0.35,
+    0.77,
+    0.65
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Shop spill.011",
+   "type": "POINT",
+   "pos": [
+    2.265,
+    2.35,
+    -24.5
+   ],
+   "color": [
+    1.0,
+    0.59,
+    0.25
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Vending glow",
+   "type": "POINT",
+   "pos": [
+    -2.35,
+    1.6,
+    -0.45
+   ],
+   "color": [
+    0.55,
+    0.85,
+    0.84
+   ],
+   "energy": 27.0
+  },
+  {
+   "name": "Distant alley glow",
+   "type": "POINT",
+   "pos": [
+    0.0,
+    3.0,
+    -26.0
+   ],
+   "color": [
+    0.95,
+    0.33,
+    0.16
+   ],
+   "energy": 180.0
+  },
+  {
+   "name": "Near camera ambient",
+   "type": "POINT",
+   "pos": [
+    -0.4,
+    4.0,
+    5.0
+   ],
+   "color": [
+    0.57,
+    0.68,
+    0.65
+   ],
+   "energy": 160.0
+  },
+  {
+   "name": "Lantern warmth",
+   "type": "POINT",
+   "pos": [
+    1.98,
+    2.3,
+    1.1
+   ],
+   "color": [
+    1.0,
+    0.22,
+    0.06
+   ],
+   "energy": 13.0
+  },
+  {
+   "name": "Lantern warmth.001",
+   "type": "POINT",
+   "pos": [
+    1.98,
+    2.3,
+    0.45
+   ],
+   "color": [
+    1.0,
+    0.22,
+    0.06
+   ],
+   "energy": 13.0
+  },
+  {
+   "name": "Lantern warmth.002",
+   "type": "POINT",
+   "pos": [
+    1.98,
+    2.3,
+    -0.2
+   ],
+   "color": [
+    1.0,
+    0.22,
+    0.06
+   ],
+   "energy": 13.0
+  }
+ ],
+ "hinges": []
+}

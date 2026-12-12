@@ -1,0 +1,168 @@
+{
+ "grid": {
+  "x0": -4,
+  "z0": -4,
+  "w": 31,
+  "h": 30,
+  "cell": 0.25
+ },
+ "bounds": [
+  -3.4,
+  -3.2,
+  3.4,
+  3.2
+ ],
+ "lights": [
+  {
+   "name": "Screen glow",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    2.0,
+    -1.2
+   ],
+   "color": [
+    0.11,
+    0.75,
+    1.0
+   ],
+   "energy": 45.0
+  },
+  {
+   "name": "Ceiling soft pool",
+   "type": "AREA",
+   "pos": [
+    -1.55,
+    3.8,
+    -0.1
+   ],
+   "color": [
+    0.65,
+    0.75,
+    1.0
+   ],
+   "energy": 64.0
+  },
+  {
+   "name": "Aqua desk LED",
+   "type": "AREA",
+   "pos": [
+    1.85,
+    1.25,
+    -2.55
+   ],
+   "color": [
+    0.0,
+    0.85,
+    1.0
+   ],
+   "energy": 70.0
+  },
+  {
+   "name": "Window spill",
+   "type": "AREA",
+   "pos": [
+    2.2,
+    2.85,
+    -2.72
+   ],
+   "color": [
+    0.1,
+    0.28,
+    1.0
+   ],
+   "energy": 60.0
+  },
+  {
+   "name": "Camera fill",
+   "type": "AREA",
+   "pos": [
+    2.2,
+    3.2,
+    2.4
+   ],
+   "color": [
+    0.23,
+    0.42,
+    1.0
+   ],
+   "energy": 35.0
+  },
+  {
+   "name": "PC internal light",
+   "type": "AREA",
+   "pos": [
+    2.45,
+    2.05,
+    -1.51
+   ],
+   "color": [
+    0.08,
+    0.6,
+    1.0
+   ],
+   "energy": 34.0
+  },
+  {
+   "name": "Blue wall wash",
+   "type": "AREA",
+   "pos": [
+    1.95,
+    2.8,
+    -2.6
+   ],
+   "color": [
+    0.025,
+    0.12,
+    1.0
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Cyan upper wash",
+   "type": "AREA",
+   "pos": [
+    -1.25,
+    3.44,
+    -2.58
+   ],
+   "color": [
+    0.04,
+    1.0,
+    0.9
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Floor blue strip",
+   "type": "AREA",
+   "pos": [
+    2.5,
+    0.33,
+    -0.5
+   ],
+   "color": [
+    0.015,
+    0.18,
+    1.0
+   ],
+   "energy": 55.0
+  },
+  {
+   "name": "Monitor blue bounce",
+   "type": "AREA",
+   "pos": [
+    -0.7,
+    2.6,
+    -1.25
+   ],
+   "color": [
+    0.08,
+    0.44,
+    1.0
+   ],
+   "energy": 55.0
+  }
+ ],
+ "hinges": []
+}

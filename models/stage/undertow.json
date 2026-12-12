@@ -1,0 +1,214 @@
+{
+ "grid": {
+  "x0": -20,
+  "z0": -14,
+  "w": 161,
+  "h": 115,
+  "cell": 0.25,
+  "floorBase": -2.0
+ },
+ "bounds": [
+  -20.0,
+  -13.35,
+  20.0,
+  14.5
+ ],
+ "lights": [
+  {
+   "name": "Entrance stair light",
+   "type": "POINT",
+   "pos": [
+    -1.0,
+    1.6,
+    -0.5
+   ],
+   "color": [
+    0.18,
+    0.51,
+    1.0
+   ],
+   "energy": 60.0
+  },
+  {
+   "name": "Entrance stair light.001",
+   "type": "POINT",
+   "pos": [
+    1.0,
+    1.6,
+    -0.5
+   ],
+   "color": [
+    0.18,
+    0.51,
+    1.0
+   ],
+   "energy": 60.0
+  },
+  {
+   "name": "Outside blue water light",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    6.0,
+    5.0
+   ],
+   "color": [
+    0.16,
+    0.5,
+    0.78
+   ],
+   "energy": 250.0
+  },
+  {
+   "name": "Studio street amber spill",
+   "type": "POINT",
+   "pos": [
+    -3.0,
+    3.0,
+    1.0
+   ],
+   "color": [
+    1.0,
+    0.69,
+    0.36
+   ],
+   "energy": 65.0
+  },
+  {
+   "name": "Live spot 0",
+   "type": "SPOT",
+   "pos": [
+    -3.786,
+    1.385,
+    -11.781
+   ],
+   "color": [
+    0.025,
+    0.28,
+    1.0
+   ],
+   "energy": 1210.0
+  },
+  {
+   "name": "Live spot 1",
+   "type": "SPOT",
+   "pos": [
+    -2.694,
+    1.327,
+    -10.208
+   ],
+   "color": [
+    0.52,
+    1.0,
+    0.06
+   ],
+   "energy": 1210.0
+  },
+  {
+   "name": "Live spot 2",
+   "type": "SPOT",
+   "pos": [
+    -1.606,
+    1.382,
+    -11.777
+   ],
+   "color": [
+    0.08,
+    0.65,
+    1.0
+   ],
+   "energy": 1210.0
+  },
+  {
+   "name": "Live spot 3",
+   "type": "SPOT",
+   "pos": [
+    -0.556,
+    1.318,
+    -10.208
+   ],
+   "color": [
+    0.74,
+    1.0,
+    0.11
+   ],
+   "energy": 1210.0
+  },
+  {
+   "name": "Live spot 4",
+   "type": "SPOT",
+   "pos": [
+    0.546,
+    1.38,
+    -11.773
+   ],
+   "color": [
+    0.04,
+    0.38,
+    1.0
+   ],
+   "energy": 1210.0
+  },
+  {
+   "name": "Live spot 5",
+   "type": "SPOT",
+   "pos": [
+    1.615,
+    1.32,
+    -10.206
+   ],
+   "color": [
+    0.4,
+    1.0,
+    0.08
+   ],
+   "energy": 1210.0
+  },
+  {
+   "name": "Live spot 6",
+   "type": "SPOT",
+   "pos": [
+    2.69,
+    1.383,
+    -11.78
+   ],
+   "color": [
+    0.025,
+    0.28,
+    1.0
+   ],
+   "energy": 1210.0
+  },
+  {
+   "name": "Live spot 7",
+   "type": "SPOT",
+   "pos": [
+    3.774,
+    1.335,
+    -10.21
+   ],
+   "color": [
+    0.52,
+    1.0,
+    0.06
+   ],
+   "energy": 1210.0
+  },
+  {
+   "name": "Hall dim blue fill",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    1.65,
+    -6.8
+   ],
+   "color": [
+    0.08,
+    0.23,
+    0.65
+   ],
+   "energy": 170.0
+  }
+ ],
+ "hinges": []
+}

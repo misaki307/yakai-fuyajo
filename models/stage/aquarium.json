@@ -1,0 +1,304 @@
+{
+ "grid": {
+  "x0": -2,
+  "z0": -2,
+  "w": 17,
+  "h": 17,
+  "cell": 0.25,
+  "floorBase": -0.5
+ },
+ "bounds": [
+  -2.0,
+  -2.0,
+  2.0,
+  2.0
+ ],
+ "lights": [
+  {
+   "name": "Aquarium glow 01",
+   "type": "POINT",
+   "pos": [
+    -1.2,
+    0.955,
+    1.1
+   ],
+   "color": [
+    0.025,
+    0.8,
+    1.0
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 02",
+   "type": "POINT",
+   "pos": [
+    -0.9,
+    0.955,
+    1.1
+   ],
+   "color": [
+    0.12,
+    0.3,
+    1.0
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 03",
+   "type": "POINT",
+   "pos": [
+    -0.6,
+    0.955,
+    1.1
+   ],
+   "color": [
+    0.03,
+    1.0,
+    0.67
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 04",
+   "type": "POINT",
+   "pos": [
+    -1.2,
+    0.955,
+    0.8
+   ],
+   "color": [
+    0.95,
+    0.22,
+    0.48
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 05",
+   "type": "POINT",
+   "pos": [
+    -0.6,
+    0.955,
+    0.8
+   ],
+   "color": [
+    0.55,
+    0.25,
+    1.0
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 06",
+   "type": "POINT",
+   "pos": [
+    -1.2,
+    0.955,
+    0.5
+   ],
+   "color": [
+    0.12,
+    0.72,
+    1.0
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 07",
+   "type": "POINT",
+   "pos": [
+    -0.9,
+    0.955,
+    0.5
+   ],
+   "color": [
+    0.98,
+    0.52,
+    0.1
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 08",
+   "type": "POINT",
+   "pos": [
+    -0.6,
+    0.955,
+    0.5
+   ],
+   "color": [
+    0.22,
+    1.0,
+    0.82
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 09",
+   "type": "POINT",
+   "pos": [
+    0.6,
+    0.955,
+    1.1
+   ],
+   "color": [
+    0.95,
+    0.22,
+    0.48
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 10",
+   "type": "POINT",
+   "pos": [
+    0.9,
+    0.955,
+    1.1
+   ],
+   "color": [
+    0.55,
+    0.25,
+    1.0
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 11",
+   "type": "POINT",
+   "pos": [
+    1.2,
+    0.955,
+    1.1
+   ],
+   "color": [
+    0.12,
+    0.72,
+    1.0
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 12",
+   "type": "POINT",
+   "pos": [
+    0.6,
+    0.955,
+    0.8
+   ],
+   "color": [
+    0.98,
+    0.52,
+    0.1
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 13",
+   "type": "POINT",
+   "pos": [
+    1.2,
+    0.955,
+    0.8
+   ],
+   "color": [
+    0.22,
+    1.0,
+    0.82
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 14",
+   "type": "POINT",
+   "pos": [
+    0.6,
+    0.955,
+    0.5
+   ],
+   "color": [
+    0.025,
+    0.8,
+    1.0
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 15",
+   "type": "POINT",
+   "pos": [
+    0.9,
+    0.955,
+    0.5
+   ],
+   "color": [
+    0.12,
+    0.3,
+    1.0
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Aquarium glow 16",
+   "type": "POINT",
+   "pos": [
+    1.2,
+    0.955,
+    0.5
+   ],
+   "color": [
+    0.03,
+    1.0,
+    0.67
+   ],
+   "energy": 0.7
+  },
+  {
+   "name": "Soft key",
+   "type": "AREA",
+   "pos": [
+    -2.7,
+    5.3,
+    3.5
+   ],
+   "color": [
+    0.72,
+    0.84,
+    1.0
+   ],
+   "energy": 650.0
+  },
+  {
+   "name": "Cool rim",
+   "type": "AREA",
+   "pos": [
+    2.5,
+    4.0,
+    -2.2
+   ],
+   "color": [
+    0.15,
+    0.65,
+    1.0
+   ],
+   "energy": 450.0
+  },
+  {
+   "name": "Title wash",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    3.6,
+    0.8
+   ],
+   "color": [
+    0.78,
+    0.9,
+    1.0
+   ],
+   "energy": 190.0
+  }
+ ],
+ "hinges": []
+}

@@ -1,0 +1,79 @@
+{
+ "grid": {
+  "x0": -19,
+  "z0": -19,
+  "w": 153,
+  "h": 117,
+  "cell": 0.25,
+  "floorBase": -0.5
+ },
+ "bounds": [
+  -19.0,
+  -18.5,
+  19.0,
+  10.0
+ ],
+ "lights": [
+  {
+   "name": "Park amber light",
+   "type": "POINT",
+   "pos": [
+    -1.77,
+    3.91,
+    -2.4
+   ],
+   "color": [
+    1.0,
+    0.75,
+    0.45
+   ],
+   "energy": 170.0
+  },
+  {
+   "name": "Park amber light.001",
+   "type": "POINT",
+   "pos": [
+    3.53,
+    3.91,
+    -10.8
+   ],
+   "color": [
+    1.0,
+    0.75,
+    0.45
+   ],
+   "energy": 170.0
+  },
+  {
+   "name": "Park amber light.002",
+   "type": "POINT",
+   "pos": [
+    -7.97,
+    3.91,
+    -8.8
+   ],
+   "color": [
+    1.0,
+    0.75,
+    0.45
+   ],
+   "energy": 170.0
+  },
+  {
+   "name": "Distant city spill",
+   "type": "POINT",
+   "pos": [
+    0.0,
+    5.0,
+    -13.0
+   ],
+   "color": [
+    0.24,
+    0.48,
+    0.72
+   ],
+   "energy": 240.0
+  }
+ ],
+ "hinges": []
+}

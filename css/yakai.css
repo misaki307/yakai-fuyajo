@@ -1,0 +1,272 @@
+/* =============================================================
+   夜海不夜城 — 画面のデザイン（白と水色・細い線・海洋観測機のような図形とタイポグラフィ）
+   style.css の上にかぶせる。ボタンは yk-buttons.css（ボタン素材）
+   ============================================================= */
+:root {
+  --font: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', Meiryo, sans-serif;
+  --mono: 'SFMono-Regular', Menlo, Consolas, monospace;
+  --yk-white: #f9fff9;
+  --yk-aqua: #9ff6ee;
+  --yk-line: rgba(255, 255, 255, 0.55);
+  --yk-glass: rgba(4, 34, 44, 0.62);
+  --panel: var(--yk-glass);
+  --panel-solid: #06303c;
+  --line: rgba(255, 255, 255, 0.4);
+  --muted: #bfe3df;
+  --cyan: var(--yk-aqua);
+  --yellow: #ffffff;
+  --pink: var(--yk-aqua);
+}
+body { font-family: var(--font); }
+.hud, .modal, .title, .toasts, .bubble, .label, .demo-caption { font-family: var(--font); }
+
+/* ---------- ボタン（全部、白い細線に） ---------- */
+.btn {
+  font-family: var(--font);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: var(--yk-white);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--yk-line);
+  box-shadow: none;
+  padding: 8px 10px;
+  min-height: 38px;
+  filter: drop-shadow(0 1px 3px #032731);
+}
+.btn:hover { background: rgba(255, 255, 255, 0.09); border-bottom-color: #fff; color: #fff; }
+.btn:focus-visible { outline: 1px solid #fff; outline-offset: 3px; }
+.btn-ghost { background: transparent; }
+.btn-big { font-size: 17px; padding: 12px 30px; border: 1px solid #fff; letter-spacing: 0.3em; color: #fff; }
+
+/* ---------- 上：タイトル・時刻・エリア ---------- */
+#hud-top { top: max(18px, env(safe-area-inset-top)); }
+.brand { display: flex; flex-direction: column; gap: 6px; }
+.logo {
+  font-family: var(--font);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: #fff;
+  text-shadow: 0 2px 10px #00212a;
+}
+.obs-line { font: 10px/1.2 var(--mono); letter-spacing: 0.2em; color: #d8f4ee; text-shadow: 0 1px 4px #061d24; }
+.obs-line #clock, #clock { font: inherit; color: inherit; text-shadow: none; letter-spacing: inherit; }
+.area-line { margin-top: 8px; }
+.area-line strong { font-size: 15px; }
+.area-line .num { font-family: var(--mono); font-size: 13px; }
+.area-chip { display: none; }
+
+/* 右上：発見の点・レーダー・案内中 */
+.status { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.discovery { display: flex; align-items: center; gap: 9px; font: 10px/1 var(--mono); letter-spacing: 0.22em; color: #fff; text-shadow: 0 1px 4px #061d24; pointer-events: auto; }
+.discovery .dots { display: inline-flex; gap: 4px; }
+.discovery .dots i { width: 6px; height: 6px; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 50%; display: block; }
+.discovery .dots i.on { background: #fff; box-shadow: 0 0 5px rgba(159, 246, 238, 0.9); }
+.discovery .ct { color: #cfeee9; letter-spacing: 0.1em; }
+.minimap.radar {
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  border-radius: 50%;
+  image-rendering: auto;
+  filter: drop-shadow(0 2px 8px rgba(0, 25, 35, 0.6));
+}
+.nav-chip {
+  position: static;
+  transform: none;
+  border: 0;
+  border-right: 1px solid #fff;
+  border-left: 0;
+  padding: 0 12px 0 0;
+  text-align: right;
+  background: transparent;
+  pointer-events: auto;
+}
+.nav-chip strong { font-size: 13px; letter-spacing: 0.1em; }
+.nav-chip .nav-x { margin-left: 6px; padding: 0 5px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 50%; color: #fff; font-size: 10px; line-height: 14px; cursor: pointer; }
+
+/* ---------- 左下：探索のボタン ---------- */
+.explore-bar {
+  position: fixed;
+  left: var(--gutter);
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 10;
+}
+#hint.hidden { display: none; }
+
+/* ---------- 右下：近づいたときだけの案内（観察する・入る） ---------- */
+.context {
+  right: var(--gutter);
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: min(320px, calc(100% - 32px));
+}
+.context .ctx-info { border-left: 0; border-right: 1px solid #fff; text-align: right; margin-bottom: 8px; }
+.context .ctx-info.hidden, .context .ctx-label.hidden { display: none; }
+.context .ctx-label { justify-content: flex-end; margin: 0 0 2px; }
+
+/* ---------- パネル・モーダル（うすい水色のガラスに細い線） ---------- */
+.panel, .modal-box {
+  background: var(--yk-glass);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 12px 40px rgba(0, 20, 30, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.modal { background: rgba(2, 24, 32, 0.45); }
+.modal-head h2 { font-size: 14px; letter-spacing: 0.35em; text-shadow: none; font-weight: 500; }
+.modal-head .close { border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 50%; min-width: 34px; min-height: 34px; padding: 0; }
+.map-big { border: 1px solid rgba(255, 255, 255, 0.35); }
+.map-zone { border-bottom: 1px solid rgba(255, 255, 255, 0.2); background: transparent; }
+.map-zone .sw { width: 8px; height: 8px; border-radius: 50%; box-shadow: none; border: 1px solid #fff; }
+.map-zone .nm { color: #fff; font-size: 15px; }
+.map-fac { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--zc) 70%, white); font-size: 13px; }
+.map-fac .ic { background: transparent; color: var(--zc); border: 1px solid var(--zc); border-radius: 50%; }
+.map-tools .btn { color: #fff; border-color: #fff; }
+
+/* 観察パネル */
+.observe { border-radius: 0; }
+.obs-name { text-shadow: none; font-weight: 600; letter-spacing: 0.1em; }
+.obs-sub { color: #cfeee9; }
+
+/* トースト：白い縦線と文字だけ */
+.toasts { top: 120px; }
+.toast {
+  background: rgba(4, 34, 44, 0.55);
+  border: 0;
+  border-left: 1px solid #fff;
+  box-shadow: none;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  padding: 7px 14px;
+}
+.toast.area { border-left: 1px solid #fff; box-shadow: none; font-size: 16px; letter-spacing: 0.2em; background: transparent; text-shadow: 0 1px 6px #00212a; }
+.toast.area small { font: 10px var(--mono); letter-spacing: 0.2em; color: #d8f4ee; }
+
+/* 名前のラベル・吹き出し・自動観察の字幕 */
+.label { background: rgba(4, 34, 44, 0.55); border: 0; border-left: 1px solid #fff; font-size: 12px; }
+.bubble { border: 1px solid #0c3a44; box-shadow: 0 6px 18px rgba(0, 20, 30, 0.35); color: #0c2b33; }
+.bubble::after { border-top-color: #0c3a44; }
+.demo-caption { background: transparent; border: 0; border-bottom: 1px solid #fff; font-size: 12px; letter-spacing: 0.14em; text-shadow: 0 1px 4px #061d24; }
+
+/* 移動パッドのスティック（ボタン素材の yk-joystick の見た目：白い細線） */
+.joystick { color: #fff; border: 1px solid rgba(235, 255, 245, 0.65); background: rgba(5, 43, 53, 0.16); transition: background 0.15s, border-color 0.15s; }
+.joystick:hover, .joystick.on { background: rgba(255, 255, 255, 0.09); border-color: #fff; }
+.joystick .knob { border: 1px solid #fff; background: rgba(212, 245, 238, 0.2); box-shadow: none; }
+.joystick.on .knob { background: rgba(212, 245, 238, 0.45); }
+.movepad .vbtn { min-width: 92px; }
+.movepad .vbtn .yk-key { border-radius: 4px; }
+.movepad .pad-keys { color: #e5f2ef; text-shadow: 0 1px 4px #061d24; }
+
+/* タイトル */
+.title { background: radial-gradient(ellipse at center, rgba(4, 40, 52, 0.1), rgba(3, 28, 38, 0.65)); }
+.title .pre { font: 11px var(--mono); letter-spacing: 0.4em; color: #d8f4ee; text-shadow: none; }
+.title h1 { font-family: var(--font); font-weight: 600; letter-spacing: 0.2em; text-shadow: 0 4px 24px rgba(0, 30, 40, 0.6); animation: none; font-size: clamp(44px, 11vw, 104px); }
+.title .sub { font-size: 14px; letter-spacing: 0.12em; text-shadow: 0 1px 6px #00212a; }
+.loading { font-family: var(--mono); color: #d8f4ee; }
+
+/* ---------- スマホ ---------- */
+@media (max-width: 680px) {
+  .logo { font-size: 18px; }
+  .area-line strong { font-size: 13px; }
+  .discovery { gap: 6px; letter-spacing: 0.12em; }
+  .discovery .lbl { display: none; }
+  .discovery .dots { gap: 3px; flex-wrap: wrap; max-width: 92px; justify-content: flex-end; }
+  .discovery .dots i { width: 5px; height: 5px; }
+  .explore-bar { left: 0; right: 0; bottom: 0; padding: 0 6px max(6px, env(safe-area-inset-bottom)); background: linear-gradient(0deg, rgba(3, 30, 40, 0.55), transparent); }
+  .context { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 62px); }
+  .movepad { left: 12px; bottom: calc(max(6px, env(safe-area-inset-bottom)) + 66px); gap: 4px 8px; }
+  .joystick { width: 112px; height: 112px; }
+  .movepad .vbtns { gap: 8px; }
+  .movepad .vbtn { min-width: 0; width: 52px; min-height: 48px; flex-direction: column; gap: 2px; padding: 4px; justify-content: center; }
+  .movepad .vbtn .yk-sub { display: none; }
+  .movepad .vbtn .yk-label { font-size: 10px; letter-spacing: 0.06em; }
+  .nav-chip strong { font-size: 11px; }
+  .toasts { top: 150px; }
+}
+
+/* 観察中のエサ：白い細線のボタン、色は小さな丸で */
+.food-row .btn, .food-row button {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow: none !important;
+  font-size: 12px;
+}
+.food-row .btn:hover, .food-row button:hover { background: rgba(255, 255, 255, 0.09) !important; }
+.needs .bar { border: 0; background: rgba(255, 255, 255, 0.18); height: 3px; }
+.needs .bar.food i { background: #ffd9a0; }
+.needs .bar.sleep i { background: var(--yk-aqua); }
+.hearts { color: #fff; }
+.food-chip { background: transparent; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.55); box-shadow: none; color: #fff; font-family: var(--font); font-size: 12px; letter-spacing: 0.08em; }
+.food-chip:hover { border-color: #fff; background: rgba(255, 255, 255, 0.09); }
+.food-chip .pellet { border-radius: 50%; box-shadow: none; width: 7px; height: 7px; }
+@media (max-width: 680px) {
+  .obs-line { font-size: 9px; letter-spacing: 0.12em; white-space: nowrap; }
+  .area-line { margin-top: 4px; }
+  .area-line small { white-space: nowrap; }
+  .brand { max-width: 52vw; }
+  .toasts { top: auto; bottom: 230px; }
+  .toast { font-size: 12px; max-width: 86%; }
+  .nav-chip small { white-space: nowrap; }
+}
+.nav-chip strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw; }
+.nav-chip small { white-space: nowrap; }
+
+/* ---------- 街の住人のパネル・図鑑の住人 ---------- */
+.resident .rs-rarity { font: 11px var(--mono); letter-spacing: 0.14em; color: #fff; text-align: right; }
+.resident .rs-rarity.r-uncommon { color: var(--yk-aqua); }
+.resident .rs-rarity.r-rare { color: #ffe08a; text-shadow: 0 0 8px rgba(255, 224, 138, 0.8); }
+.resident .rs-rarity.r-legend { color: #c8fff6; text-shadow: 0 0 10px rgba(159, 246, 238, 0.95); }
+#rs-hearts i { font-style: normal; color: rgba(255, 255, 255, 0.25); margin-left: 2px; }
+#rs-hearts i.on { color: #ff9ec4; }
+.rs-facts { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 3px 12px; margin: 8px 0; font-size: 12px; }
+.rs-facts dt { color: #bfe3df; font: 10px var(--mono); letter-spacing: 0.12em; align-self: center; }
+.rs-facts dd { margin: 0; color: #fff; }
+.rs-facts .sw, .res-grid .sw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #fff; margin-right: 5px; vertical-align: -1px; }
+.zk-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; padding: 4px 2px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.25); font-size: 13px; letter-spacing: 0.08em; }
+.zk-head small { color: #bfe3df; font: 10px var(--mono); letter-spacing: 0.12em; }
+.res-grid { list-style: none; padding: 0; margin: 4px 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 10px; }
+.res-grid li { font-size: 12px; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.18); }
+.res-grid li small { display: block; color: #bfe3df; font-size: 10px; }
+.res-grid li.locked { color: rgba(255, 255, 255, 0.35); }
+.res-grid li.r-rare b { color: #ffe08a; }
+.res-grid li.r-legend b, .res-grid li.locked b { color: var(--yk-aqua); }
+@media (max-width: 680px) { .rs-facts { grid-template-columns: auto 1fr; } }
+@media (max-width: 680px) {
+  .toasts { top: 232px; bottom: auto; }
+}
+
+/* ---------- エサを選ぶパネル（css/food-picker.css）の入れもの と、投げる場所えらび ---------- */
+.food-picker-root { position: fixed; inset: 0; z-index: 35; pointer-events: none; }
+.aim-hint { position: fixed; z-index: 12; left: 50%; top: 18%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; color: #fff; font-size: 12px; letter-spacing: 0.1em; background: rgba(4, 34, 44, 0.55); border-bottom: 1px solid #a4edda; text-shadow: 0 1px 4px #061d24; white-space: nowrap; pointer-events: auto; }
+.aim-hint.hidden { display: none; }
+.aim-hint button { background: transparent; border: 1px solid rgba(255, 255, 255, 0.6); color: #fff; border-radius: 50%; width: 24px; height: 24px; line-height: 20px; cursor: pointer; }
+body.aiming #view { cursor: crosshair !important; }
+@media (max-width: 680px) { .aim-hint { top: 22%; font-size: 11px; white-space: normal; width: calc(100% - 32px); } }
+/* 観察・住人のパネルの「餌をあげる」ボタン */
+.food-row .yk-button, #rs-foods .yk-button { width: 100%; justify-content: center; }
+.food-row, #rs-foods { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior: contain; padding-bottom: 4px; scrollbar-width: thin; }
+.food-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.food-chip .fc-icon { width: 26px; height: 26px; object-fit: contain; pointer-events: none; }
+@media (max-width: 700px) { body.picker-open .movepad { display: none; } }
+
+/* 道中のできごとの一文：枠なし、少し長く出る */
+.toast.scene { background: transparent; border: 0; border-left: 1px solid #a4edda; box-shadow: none; font-size: 15px; letter-spacing: 0.12em; color: #eff6f5; text-shadow: 0 1px 8px #001a22, 0 0 2px #001a22; animation: toastScene 5.1s ease forwards; }
+.toast.scene::before { content: 'ENCOUNTER'; display: block; font: 9px var(--mono, monospace); letter-spacing: 0.22em; color: #a4edda; margin-bottom: 3px; }
+@keyframes toastScene { 0% { opacity: 0; transform: translateY(-4px); } 8%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* ---------- 図鑑・行き先のネオンUI（css/neon.css）をモーダルに入れる ---------- */
+.modal-box.neon-box { width: min(1180px, 100%); padding: 0; background: #080f26; border-color: #38628b; }
+.modal-box.map-box { width: min(1100px, 100%); }
+.modal .ynu { min-height: 0; max-width: none; }
+.map-neon { margin-top: 14px; }
+.map-neon .ynu { padding: 0 18px 20px; }
+.map-neon .ynu-hero { min-height: 104px; margin-top: 14px; }
+
+/* ゲームコントローラーで選んでいるボタン（js/game/gamepad.js の PadFocus） */
+.gp-focus { outline: 2px solid #7ff3ff !important; outline-offset: 3px; box-shadow: 0 0 0 5px rgba(127, 243, 255, 0.22), 0 0 18px rgba(127, 243, 255, 0.6) !important; }

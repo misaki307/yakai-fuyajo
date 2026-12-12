@@ -1,0 +1,2044 @@
+// =============================================================
+//  街並み：部品（models/assets/）のビル・小物・看板・海の小物を、歌舞伎町の道に並べる
+//
+//  ・ビル（B01〜B26 / N 店 / V 高さちがい）：通りに面した壁（town.js の FRONTAGES）ごとに、壁にそって横に並べる。
+//    エリアごとに使うビルと高さの幅（STYLE）を決め、となりと高さの近いものを。正面は壁の線にそろえる。
+//    ビルどうしは重ならない（足もとの長方形で判定）。区画の土地は面している通りどうしで分け、すき間は最後にうめる
+//  ・小物（L01〜L28）：ビルの前の歩道に。ゴミ袋はかたまりで、空き缶や段ボールをそばに。
+//    自販機・自転車・室外機・ビールケース・傘・立て看板なども、ビルの前にときどき
+//  ・看板・信号（T02〜T19）：街灯・道路標識・カラーコーンは歩道のふち、広い道には信号。
+//    電柱（T01）は歩道のふちに 20m おきに1列（向かいには立てない）、となりどうしを電線でつなぐ
+//    ホストクラブのエリアには、ホストの看板を壁に。大きなゲートは通りの入口に
+//  ・海の小物（S01〜S20）：海藻・サンゴ・イソギンチャク・岩・貝を、壁ぎわと、ひらけた場所に
+//  ・高さちがいのビル（V01〜V12、vertical.glb）・ネオン街の店（N01〜N12、street.glb）も STYLE の中に。
+//    いちばん高いタワー（67〜95m）は街に数本だけ、大通りぞいに離して。路上の小物（P01〜P26）も少しずつまぜる
+//  ・海の建築（O01〜O06、models/assets/ocean.glb）：街の目印として1つずつ、街じゅうに離して建てる。
+//    O06（門）は道をまたいで、柱を左右の区画に
+//  元の建物（GISの形）は見た目には出さず、当たり判定の地図としてだけ使う。
+//  同じ部品はまとめて1回で描く（InstancedMesh）
+// =============================================================
+import * as THREE from 'three';
+import { smoothTexture } from './smoothTex.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as TOWN from './town.js';
+import { sceneCovers, embedAt, STAGE, EMBEDS } from './stage.js';
+import { rng } from './textures.js';
+import { zoneOf } from '../data/areas.js';
+import { genreOfArea, FACILITIES } from './landmarks.js';
+import { addNeon } from './neonfield.js';
+
+const loader = new GLTFLoader();
+let MOBILE = false; // スマホ：建物の光の模様は省く（軽く）
+const WHITE = new THREE.Color(1, 1, 1);
+
+// ---------- エリアごとの街並み（統一感を出すため、エリアごとに使うビルと高さの幅を決める） ----------
+// set：そのエリアで使うビル（B 部品のビル / N ネオン街の店 / V 高さちがいのビル）
+// band：通りに並ぶビルの高さの幅（m）。となりのビルとは高さが近いものを選ぶ（通りの壁がそろう）
+const STYLE = {
+  roji: { band: [4, 10], set: ['N01_Tide_Ramen', 'N02_Seabed_Izakaya', 'N09_Fish_Diner', 'N06_Wharf_Market', 'B20_Izakaya_Lanterns', 'B13_Bar', 'B09_Ramen_Shop', 'B12_Closed_Shop', 'V01_alley_izakaya'] }, // 路地裏：低い飲み屋の並び
+  snack: { band: [4, 13], set: ['N02_Seabed_Izakaya', 'B13_Bar', 'B20_Izakaya_Lanterns', 'B12_Closed_Shop', 'N09_Fish_Diner', 'V02_alley_snack', 'V01_alley_izakaya', 'B01_Narrow_Tenant'] },
+  kyaba: { band: [8, 32], set: ['N03_Deep_Arcade', 'N04_Karaoke_Tower', 'N07_Night_Hotel', 'B16_Love_Hotel_Lumina', 'B17_Free_Information_Center', 'B18_Internet_Manga_Cafe', 'B10_Arcade', 'B05_Small_Hotel', 'B01_Narrow_Tenant', 'B14_Slim_Mixed_Use', 'V04_karaoke', 'V05_host_tower'] },
+  host: { band: [12, 48], set: ['B03_Glass_Tower', 'B14_Slim_Mixed_Use', 'N07_Night_Hotel', 'B16_Love_Hotel_Lumina', 'B05_Small_Hotel', 'B01_Narrow_Tenant', 'V05_host_tower', 'V08_glass_hotel'] },
+  dj: { band: [5, 42], set: ['N10_Abyss_Club', 'N11_Record_Store', 'N05_Electronic_Repair', 'N04_Karaoke_Tower', 'B21_Live_House', 'B15_Concrete_Annex', 'B11_Parking_Garage', 'V07_music_stack', 'V04_karaoke'] },
+  konbini: { band: [4, 38], set: ['B08_Drugstore', 'B07_Laundry', 'B19_Gyudon_Shop', 'N08_Coin_Laundry', 'N12_Midnight_Books', 'N01_Tide_Ramen', 'B18_Internet_Manga_Cafe', 'B02_Tile_Office', 'B06_Department_Store', 'V06_department'] },
+  taxi: { band: [10, 55], set: ['B06_Department_Store', 'B02_Tile_Office', 'B03_Glass_Tower', 'B25_Multistory_Car_Park', 'B05_Small_Hotel', 'B04_Apartment', 'N07_Night_Hotel', 'V06_department', 'V08_glass_hotel', 'V09_twin_tower'] },
+  jutaku: { band: [4, 20], set: ['B04_Apartment', 'N08_Coin_Laundry', 'N12_Midnight_Books', 'B07_Laundry', 'B15_Concrete_Annex', 'B12_Closed_Shop', 'B19_Gyudon_Shop', 'V03_apartment'] },
+  highway: { band: [6, 14], set: ['B11_Parking_Garage', 'B25_Multistory_Car_Park', 'B15_Concrete_Annex', 'B26_Coin_Parking_Entrance', 'B02_Tile_Office'] },
+};
+const STYLE_OF_ZONE = { kanraku: 'kyaba', ongaku: 'dj', shogyo: 'konbini', jutaku: 'jutaku', odori: 'taxi' }; // エリアの外の通りは、生活圏で
+// ビルの壁の色：生活圏ごとの色見本から、ビルごとに1色（null = 元の色のまま）。となりと同じ色が続きにくいように
+const PAINT = {
+  kanraku: ['#8a2d5c', '#c0607a', '#2a2230', '#b08a3a', '#6e2232', '#e0b4c4', '#4a2a4a', '#d8c8b0'], // 歓楽街：マゼンタ・ローズ・黒・金・ワイン・パールピンク
+  ongaku: ['#3a3f8f', '#6a3fa0', '#1e1e2a', '#4c6a8c', '#2f7f86', '#8a8f9a', '#5a2a6a'], // 音楽街：藍・すみれ・黒・コンクリートの青・青緑
+  shogyo: ['#e8e6de', '#8fcfbf', '#9cc3e6', '#e6d27a', '#e08a6a', '#f2f0ea', '#b8d8a8'], // 商業街：白いタイル・ミント・水色・レモン・コーラル
+  jutaku: ['#e8dcc0', '#b86a4a', '#8ca07a', '#9a4a3a', '#a8bccc', '#c8a050', '#d8d0c8'], // 住宅街：クリーム・テラコッタ・セージ・レンガ・うすい青・からし
+  odori: ['#7a8a9a', '#3c6c9a', '#8a6a4a', '#2a2e36', '#c0b090', '#a0a8b0', '#5a6a5a'], // 大通り：鋼・ガラスの青・ブロンズ・黒・砂色
+};
+let lastPaint = null;
+const pr = rng(5150); // 色選び用（街の並び方の乱数とは別にする：並び方が変わらないように）
+function paintFor(zone, name) {
+  const pal = PAINT[zone] || PAINT.odori;
+  if (pr() < 0.12) return (lastPaint = null); // ときどき元の色のまま
+  let c;
+  for (let k = 0; k < 4; k++) {
+    c = pal[Math.floor(pr() * pal.length)];
+    if (c !== lastPaint) break;
+  }
+  lastPaint = c;
+  return new THREE.Color(c);
+}
+const NARROW = ['B14_Slim_Mixed_Use', 'B17_Free_Information_Center', 'B01_Narrow_Tenant']; // すき間をうめる細いビル
+const V_SKY = ['V10_terrace', 'V11_spire', 'V12_crown']; // 67〜95m（街の目印になるタワー）
+const SKY_ZONES = new Set(['kanraku', 'shogyo', 'odori', 'ongaku']);
+// 海の建築（Ocean Architecture）：1つずつ。O06 は道をまたぐ門
+const OCEAN = ['O01_Tidal_Fold', 'O02_Current_Vortex', 'O03_Origami_Reef', 'O04_Pelagic_Capsule', 'O05_Checker_Current'];
+const GATE = 'O06_Abyss_Gate';
+const GATE_OPEN = 4.6; // 門の通り抜けられる幅（m）
+const BAGS = ['L01_Trash_Bag_Black', 'L02_Trash_Bag_White', 'L03_Trash_Bag_Blue', 'P05_Garbage_Bags'];
+const CANS = ['L04_Empty_Can_Red', 'L05_Empty_Can_Blue', 'L06_Empty_Can_Green', 'L07_Crushed_Can'];
+const VENDING = ['L10_Vending_DRINK', 'L11_Vending_OCEAN', 'L12_Vending_24H', 'L13_Vending_COFFEE', 'P01_Red_Vending', 'P02_Blue_Vending', 'P03_White_Vending'];
+// 食べ物の店（N01・N02・N09）の前：屋台・ちょうちん・丸いす・ガスボンベ・立て看板
+const FOOD_SHOPS = new Set(['N01_Tide_Ramen', 'N02_Seabed_Izakaya', 'N09_Fish_Diner', 'N06_Wharf_Market', 'B09_Ramen_Shop', 'B20_Izakaya_Lanterns', 'B19_Gyudon_Shop']);
+const BIKES = ['L21_City_Bicycle_Blue', 'L22_City_Bicycle_Red'];
+const ROAD_SIGNS = ['T05_Road_Sign_1', 'T06_Road_Sign_2', 'T07_Road_Sign_3', 'T08_Road_Sign_4', 'T09_Road_Sign_5', 'T10_Road_Sign_6'];
+const HOST_FLAT = ['T11_Host_Sign_Noir', 'T13_Host_Sign_Lunar', 'T15_Host_Sign_Midnight'];
+const HOST_TALL = ['T12_Host_Sign_Vertical', 'T14_Host_Sign_Rose'];
+// ---------- 海の生態系：ジャンル（エリア）ごとに、育つ生き物・色・光る割合・しげり方を変える ----------
+// base：壁ぎわ・屋上・電柱のまわり / reef：ひらけた海底のサンゴ礁 / tint：色（部品の色にかける）/ glow：光る色（生物発光）
+const ECO = {
+  kanraku: { density: 1.0, glowP: 0.3, base: ['S11_Anemone', 'S16_Glowing_Anemone', 'S05_Branching_Coral_1', 'S03_Seaweed_3', 'S18_Spiral_Seashell'], reef: ['S05_Branching_Coral_1', 'S06_Branching_Coral_2', 'S08_Branching_Coral_4', 'S10_Sea_Fan', 'S16_Glowing_Anemone'], tint: ['#ff8fb4', '#ff6f86', '#ffb0d0', '#f07aa8', '#ffc0a0'], glow: ['#ff4fc0', '#ff6f9a'] },
+  ongaku: { density: 0.9, glowP: 0.42, base: ['S09_Tube_Sponge', 'S16_Glowing_Anemone', 'S10_Sea_Fan', 'S01_Seaweed_1', 'S11_Anemone'], reef: ['S10_Sea_Fan', 'S07_Branching_Coral_3', 'S09_Tube_Sponge', 'S16_Glowing_Anemone', 'S20_Long_Seaweed_Cluster'], tint: ['#8f9cff', '#a88cff', '#7fe8ff', '#b0b8ff', '#6fb0ff'], glow: ['#4fa8ff', '#a070ff', '#4ff0ff'] },
+  roji: { density: 1.25, glowP: 0.14, base: ['S01_Seaweed_1', 'S02_Seaweed_2', 'S04_Seaweed_4', 'S20_Long_Seaweed_Cluster', 'P26_Seaweed_Clump', 'S11_Anemone', 'S17_Scallop_Shell', 'S18_Spiral_Seashell'], reef: ['S20_Long_Seaweed_Cluster', 'S02_Seaweed_2', 'S11_Anemone', 'S12_Rock_Cluster', 'S04_Seaweed_4'], tint: ['#7fb070', '#9ab060', '#6fa080', '#ffb070', '#e8c8a0'], glow: ['#ffb35a', '#ffd070'] },
+  life: { density: 0.75, glowP: 0.1, base: ['S09_Tube_Sponge', 'S17_Scallop_Shell', 'S14_Kelp_Covered_Pole', 'S20_Long_Seaweed_Cluster', 'S11_Anemone'], reef: ['S05_Branching_Coral_1', 'S06_Branching_Coral_2', 'S12_Rock_Cluster', 'S14_Kelp_Covered_Pole', 'S09_Tube_Sponge'], tint: ['#f4f0d8', '#ffe8a0', '#a8e0a8', '#e0f0f0', '#ffd8b0'], glow: ['#7ff0b0', '#c0ff9a'] },
+  odori: { density: 0.7, glowP: 0.08, base: ['S12_Rock_Cluster', 'S20_Long_Seaweed_Cluster', 'S14_Kelp_Covered_Pole', 'S17_Scallop_Shell'], reef: ['S12_Rock_Cluster', 'S10_Sea_Fan', 'S14_Kelp_Covered_Pole', 'S20_Long_Seaweed_Cluster', 'S08_Branching_Coral_4'], tint: ['#a8b0c0', '#d8b080', '#80a890', '#c09070', '#b8c8d0'], glow: ['#ffe07a', '#7ff6ff'] },
+};
+// 群生している場所と、何もない場所（ゆるい模様の値が高いところだけに生き物が集まる）
+const colonyAt = (x, z) => {
+  const a = Math.sin(x * 0.041 + Math.sin(z * 0.057) * 2.1) * 0.5 + 0.5;
+  const b = Math.sin(z * 0.047 - Math.cos(x * 0.033) * 1.7 + 1.3) * 0.5 + 0.5;
+  return a * 0.6 + b * 0.4 + (Math.sin(x * 0.19 + z * 0.13) * 0.5 + 0.5) * 0.15 - 0.075;
+};
+// 海流にそって揺れるもの / 光ってよいもの
+const SWAYS = /Seaweed|Kelp|Anemone|Sea_Fan|sea_fan|P26/;
+const CAN_GLOW = /Anemone|Coral|coral|Sponge|sponges|Sea_Fan|sea_fan|staghorn/;
+
+// ビルの裏のかたまり（ビルとビルのすき間・区画の奥を埋める箱）の見た目。
+// 箱のままだと「ただの四角」に見えるので、壁に窓・階の線・雨だれのよごれ・根もとの海藻とフジツボを描く（絵は使わず、場所から計算）
+// colors：壁の色（箱ごとにどれか）/ kinds：[窓が並ぶ, 窓の少ない裏壁, 横長の帯窓] の割合 / lit：明かりのついた窓の割合
+const BACK_LOOK = {
+  colors: ['#66727c', '#56646e', '#7c7464', '#74584c', '#4c6a66', '#6c6a5a', '#5a5470', '#808890', '#6a5e52'],
+  kinds: [0.5, 0.28],
+  lit: 0.42,
+  winColors: ['#ffd08a', '#ffe7b8', '#9fe8ff', '#ff8ad8', '#c8a0ff'],
+};
+function backFacade(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uLit = { value: BACK_LOOK.lit };
+    sh.uniforms.uWinCols = { value: BACK_LOOK.winColors.map((c) => new THREE.Color(c)) };
+    sh.vertexShader = 'attribute vec3 aBk;\nvarying vec3 vBk;\nvarying vec3 vBW;\nvarying vec3 vBN;\n' + sh.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+      vBk = aBk;
+      vBW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      vBN = normalize(mat3(modelMatrix) * objectNormal);`,
+    );
+    sh.fragmentShader = 'uniform float uLit;\nuniform vec3 uWinCols[5];\nvarying vec3 vBk;\nvarying vec3 vBW;\nvarying vec3 vBN;\n' +
+      'float ykH1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n' +
+      sh.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float ykWin = 0.0;
+          vec3 ykWC = vec3(0.0);
+          {
+            vec3 bn = normalize(vBN);
+            float sd = vBk.x, kind = vBk.y, top = vBk.z;
+            float y = vBW.y;
+            if (abs(bn.y) < 0.5) {
+              float u = abs(bn.x) > abs(bn.z) ? vBW.z : vBW.x;
+              float fy = y / 3.2;
+              float fl = floor(fy), fv = fract(fy);
+              float cw = 2.4 + fract(sd * 7.3) * 1.6;
+              float fu = u / cw + sd * 13.0;
+              float cl = floor(fu), cu = fract(fu);
+              float h = ykH1(vec2(cl, fl) + sd * 31.0);
+              vec3 c = diffuseColor.rgb;
+              // 雨だれのよごれ（縦のすじ）と、上ほど少し明るい
+              float st = ykH1(vec2(floor(u * 1.7 + sd * 50.0), 3.0));
+              c *= 0.82 + 0.22 * st * (0.5 + 0.5 * fv) + 0.08 * smoothstep(0.0, 30.0, y);
+              // 階のさかい（床の厚み）
+              c *= 1.0 - 0.3 * step(fv, 0.07);
+              // 屋上のふち（手すり）
+              c *= 1.0 - 0.35 * step(top - 0.45, y);
+              float w = 0.0;
+              if (kind < 0.5) w = step(0.18, cu) * step(cu, 0.82) * step(0.3, fv) * step(fv, 0.86);
+              else if (kind < 1.5) w = step(0.4, cu) * step(cu, 0.6) * step(0.4, fv) * step(fv, 0.78) * step(0.55, h);
+              else w = step(0.32, fv) * step(fv, 0.72);
+              // 1階：シャッター（横の細いすじ）か、ガラスの入口
+              bool shutter = fl < 0.5 && h < 0.55;
+              if (fl < 0.5) w = shutter ? 0.0 : step(0.12, cu) * step(cu, 0.88) * step(0.12, fv) * step(fv, 0.78);
+              w *= step(y, top - 0.8); // 屋上のふちにはかからない
+              // 窓：わく（明るいふち）と、上が明るく映るガラス
+              float frame = w * (1.0 - step(0.035, min(min(cu - 0.18, 0.82 - cu), min(fv - 0.3, 0.86 - fv)) + (kind > 0.5 || fl < 0.5 ? 1.0 : 0.0)));
+              vec3 glass = mix(vec3(0.05, 0.09, 0.12), vec3(0.2, 0.32, 0.38), smoothstep(0.3, 0.9, fv) * 0.6 + 0.15 * h);
+              c = mix(c, glass, w);
+              c = mix(c, vec3(0.55, 0.6, 0.62), frame * 0.6);
+              if (shutter) c *= fv < 0.82 ? 0.78 + 0.22 * step(0.5, fract(y * 7.0)) : 0.7;
+              // 根もと：海藻とフジツボ（ところどころ高くまで）
+              float lim = 1.2 + 1.4 * ykH1(vec2(floor(u * 0.6), sd));
+              float alg = 1.0 - smoothstep(lim * 0.5, lim, y);
+              float dots = ykH1(floor(vec2(u, y) * 7.0));
+              c = mix(c, vec3(0.13, 0.22, 0.11) + vec3(0.16, 0.15, 0.1) * step(0.82, dots), alg * 0.8);
+              diffuseColor.rgb = c;
+              float lit = step(1.0 - uLit, ykH1(vec2(cl * 1.3, fl * 2.1) + sd * 7.0));
+              // 明かり：ブラインド（横すじ）の窓と、カーテンの窓。1階の入口は少し暗め
+              float blind = h > 0.5 ? 0.55 + 0.45 * step(0.45, fract(fv * 14.0)) : 0.75 + 0.25 * smoothstep(0.2, 0.9, fv);
+              ykWin = w * lit * blind * (fl < 0.5 ? 0.5 : 1.0);
+              int wi = int(floor(ykH1(vec2(cl, fl * 3.0) + sd) * 4.99));
+              ykWC = wi == 0 ? uWinCols[0] : wi == 1 ? uWinCols[1] : wi == 2 ? uWinCols[2] : wi == 3 ? uWinCols[3] : uWinCols[4];
+            } else if (bn.y > 0.5) {
+              // 屋上：コンクリの板の目地と、砂・海藻のまだら
+              vec2 q = vBW.xz;
+              vec3 c = diffuseColor.rgb * 0.9;
+              vec2 g = abs(fract(q / 2.0) - 0.5);
+              c *= 1.0 - 0.25 * step(0.46, max(g.x, g.y));
+              float m1 = sin(q.x * 0.35 + sin(q.y * 0.27) * 2.0) * sin(q.y * 0.31 + sd * 6.0);
+              float m2 = ykH1(floor(q * 3.0));
+              c = mix(c, vec3(0.42, 0.4, 0.32), smoothstep(0.2, 0.7, m1) * 0.6);
+              c = mix(c, vec3(0.14, 0.26, 0.12) + 0.05 * m2, smoothstep(0.35, 0.8, -m1) * 0.75);
+              diffuseColor.rgb = c;
+            }
+          }`,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          totalEmissiveRadiance += ykWC * ykWin * 1.1 + diffuseColor.rgb * 0.1;`,
+        );
+  };
+  mat.customProgramCacheKey = () => 'yk-backs';
+  return mat;
+}
+
+// GLB の材質を、街と同じレトロな陰影に。光る部分（看板・窓）はそのまま光らせ、ほかもうっすら自分の色で見えるように
+const matCache = new Map();
+const ecoTime = { value: 0 }; // 海藻を揺らす・光るサンゴをまたたかせる時間
+// 建物に映る光の模様（海面の揺らぎ。上から差す光なので、上を向いた面ほど強く・近くだけ）
+export const CAUSTIC_GLSL = `
+  float ykCaustic(vec2 p, float t){
+    float v = abs(sin(p.x * 1.3 + t * 0.7 + sin(p.y * 0.9 + t * 0.5))) + abs(sin(p.y * 1.1 - t * 0.6 + sin(p.x * 0.8 - t * 0.4)));
+    return pow(1.0 - v * 0.5, 6.0);
+  }`;
+export function addCaustics(mat, time, k = 0.2) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, rr) => {
+    if (prev) prev(sh, rr);
+    sh.uniforms.uCT = time;
+    sh.vertexShader = 'varying vec3 vCW;\nvarying vec3 vCN;\n' + sh.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+      {
+        vec4 cw = vec4(transformed, 1.0);
+        vec3 cn = objectNormal;
+        #ifdef USE_INSTANCING
+          cw = instanceMatrix * cw;
+          cn = mat3(instanceMatrix) * cn;
+        #endif
+        vCW = (modelMatrix * cw).xyz;
+        vCN = normalize(mat3(modelMatrix) * cn);
+      }`,
+    );
+    sh.fragmentShader = 'uniform float uCT;\nvarying vec3 vCW;\nvarying vec3 vCN;\n' + CAUSTIC_GLSL + '\n' + sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      {
+        vec2 cp = vCW.xz * 0.8 + vec2(vCW.y * 0.35, -vCW.y * 0.25);
+        float ck = ykCaustic(cp, uCT) + ykCaustic(cp * 0.5 + 3.0, uCT) * 0.6;
+        float up = 0.45 + 0.55 * max(vCN.y, 0.0);
+        float fade = 1.0 - smoothstep(20.0, 70.0, distance(vCW, cameraPosition));
+        totalEmissiveRadiance += vec3(0.55, 0.9, 1.0) * ck * up * fade * ${k.toFixed(3)};
+      }`,
+    );
+  };
+  const pk = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
+  mat.customProgramCacheKey = () => pk() + '|caustic';
+  return mat;
+}
+
+function toRetro(m, selfLight, glowK = 0.85, { sway = false, bio = false, caustic = false, neon = false, paint = false } = {}) {
+  const key = `${m.uuid}|${selfLight}|${glowK}|${sway}|${bio}|${caustic}|${neon}|${paint}`;
+  if (matCache.has(key)) return matCache.get(key);
+  for (const tex of [m.map, m.emissiveMap]) {
+    if (!tex) continue;
+    tex.magFilter = THREE.LinearFilter; // 近くでもドット（ブロック）に見えないよう、なめらかに拡大
+    tex.anisotropy = 8; // 斜めに見る壁・道もつぶれないように
+    tex.minFilter = THREE.LinearMipmapLinearFilter; // 遠くはなめらかに縮める（高い解像度でちらつかないように）
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+  }
+  // 壁・床の素材（64×64 のブロック模様）は、なめらかに作り直す（smoothTex.js）
+  const map = m.map ? smoothTexture(m.map) : null;
+  const emap = m.emissiveMap ? smoothTexture(m.emissiveMap) : null;
+  const glow = m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b > 0.01 || m.emissiveMap);
+  const out = new THREE.MeshLambertMaterial({
+    map,
+    color: m.color ? m.color.clone() : new THREE.Color(1, 1, 1),
+    emissive: glow ? m.emissive.clone() : new THREE.Color(1, 1, 1),
+    emissiveMap: glow ? emap : map,
+    emissiveIntensity: glow ? glowK : map ? selfLight : selfLight * 0.4,
+    transparent: m.transparent,
+    opacity: m.opacity,
+    alphaTest: m.alphaTest,
+    side: m.side,
+  });
+  if (!glow && !map) out.emissive.copy(out.color); // テクスチャの無い材質は、自分の色でうっすら
+  if (bio) {
+    // 生物発光：部品ごとの色（instanceColor）で光り、ゆっくりまたたく
+    out.emissive.set('#ffffff');
+    out.emissiveIntensity = 0.95;
+  }
+  if (sway || bio) {
+    out.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = ecoTime;
+      sh.vertexShader = 'uniform float uTime;\nvarying float vBioPh;\n' + sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 ip = vec3(instanceMatrix[3]);
+        #else
+          vec3 ip = vec3(modelMatrix[3]);
+        #endif
+        vBioPh = ip.x * 0.7 + ip.z * 0.4;
+        ${sway ? `
+        // 海流：x の向きへ、場所ごとに少しずつずれて波のように揺れる（根もとは動かない）
+        float hk = max(position.y, 0.0);
+        float ph = uTime * 1.05 - ip.x * 0.12 + ip.z * 0.05;
+        transformed.x += (sin(ph + position.y * 1.4) * 0.08 + 0.04) * hk * hk;
+        transformed.z += cos(ph * 0.83 + position.y) * 0.035 * hk * hk;` : ''}`,
+      );
+      sh.fragmentShader = 'uniform float uTime;\nvarying float vBioPh;\n' + sh.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        ${bio ? `
+        #if defined( USE_INSTANCING_COLOR ) || defined( USE_COLOR )
+          totalEmissiveRadiance *= vColor * (0.7 + 0.3 * sin(uTime * 1.6 + vBioPh));
+        #endif` : ''}`,
+      );
+    };
+    out.customProgramCacheKey = () => `eco${sway ? 's' : ''}${bio ? 'b' : ''}`;
+  }
+  if (paint && !glow && map) addPaint(out);
+  if (caustic && !MOBILE) addCaustics(out, ecoTime, 0.2);
+  if (neon) addNeon(out, 0.7, 5);
+  if (paint && !glow && map) out.customProgramCacheKey = () => `paint${caustic && !MOBILE ? 'c' : ''}${neon ? 'n' : ''}`; // 近くのネオンの色が、砂・岩・サンゴにうつる
+  matCache.set(key, out);
+  return out;
+}
+
+// ビルの壁の塗り替え：ビルごとの色（instanceColor）で、壁らしいところ（色の薄い・中くらいの明るさ）だけを塗る。
+// 窓（暗い青・明るい黄色）・看板（あざやかな色）は元のまま。壁の汚れ・目地の明暗は残す。白（1,1,1）は塗らない
+function addPaint(mat) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, rr) => {
+    if (prev) prev(sh, rr);
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <color_fragment>',
+        `float ykPaint = 0.0;
+        vec3 ykTint = vec3(1.0);
+        #ifdef USE_COLOR
+          ykTint = vColor.rgb;
+          if (distance(ykTint, vec3(1.0)) > 0.01) {
+            vec3 t = diffuseColor.rgb;
+            float mx = max(t.r, max(t.g, t.b));
+            float mn = min(t.r, min(t.g, t.b));
+            float sat = (mx - mn) / max(mx, 1e-3);
+            float L = dot(t, vec3(0.3, 0.59, 0.11));
+            ykPaint = (1.0 - smoothstep(0.5, 0.8, sat)) * smoothstep(0.045, 0.1, L) * (1.0 - smoothstep(0.6, 0.85, L)); // 色は直線の値なので、彩度は大きめに出る
+            diffuseColor.rgb = mix(t, ykTint * (0.35 + L * 2.2), ykPaint);
+          }
+        #endif`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance = mix(totalEmissiveRadiance, ykTint * (0.04 + dot(totalEmissiveRadiance, vec3(0.3, 0.59, 0.11)) * 1.6), ykPaint);`,
+      );
+  };
+}
+
+// 頂点の色で塗る材質（色だけの部品をまとめたもの）。うっすら光る分も頂点の色で
+const vcMats = new Map();
+function vertexColorMat(selfLight, glowK, flags) {
+  const key = `${selfLight}|${glowK}|${flags.sway}|${flags.bio}|${flags.caustic}|${flags.neon}`;
+  if (vcMats.has(key)) return vcMats.get(key);
+  const m = toRetro({ uuid: `vc-${key}`, color: new THREE.Color(1, 1, 1), emissive: new THREE.Color(0, 0, 0) }, selfLight, glowK, flags);
+  m.vertexColors = true;
+  if (!flags.bio) {
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, rr) => {
+      if (prev) prev(sh, rr);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor;');
+    };
+    const pk = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+    m.customProgramCacheKey = () => pk() + '|vc';
+  }
+  vcMats.set(key, m);
+  return m;
+}
+
+// ---------- 砂地の部品（Yakai_Road_Seabed：だんだん消える砂の3種類） ----------
+const SAND_DECALS = new Set(['YS04_sand_fade_edge', 'YS05_sand_fade_corner', 'YS06_sand_fade_island']);
+// 細かい板（3200 三角形）を、四すみの UV をそのまま使った2枚の三角形に
+function decalGeometry(src) {
+  const p = src.attributes.position;
+  const uv = src.attributes.uv;
+  src.computeBoundingBox();
+  const b = src.boundingBox;
+  const corner = (cx, cz) => {
+    let best = 0;
+    let bd = Infinity;
+    for (let i = 0; i < p.count; i++) {
+      const d = Math.hypot(p.getX(i) - cx, p.getZ(i) - cz);
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    return [uv.getX(best), uv.getY(best)];
+  };
+  const xs = [b.min.x, b.max.x];
+  const zs = [b.min.z, b.max.z];
+  const pos = [];
+  const uvs = [];
+  for (const z of zs) for (const x of xs) {
+    pos.push(x, 0, z);
+    uvs.push(...corner(x, z));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+  g.setIndex([0, 2, 1, 1, 2, 3]);
+  return g;
+}
+const sandMats = new Map();
+function sandDecalMaterial(m) {
+  if (sandMats.has(m)) return sandMats.get(m);
+  const map = m.map;
+  if (map) {
+    map.magFilter = THREE.LinearFilter;
+    map.anisotropy = 8;
+  }
+  const out = new THREE.MeshLambertMaterial({
+    map,
+    color: m.color ? m.color.clone() : new THREE.Color(1, 1, 1),
+    emissive: new THREE.Color(1, 1, 1),
+    emissiveMap: map,
+    emissiveIntensity: 0.32,
+    transparent: true,
+    depthWrite: false,
+    alphaTest: 0.03,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  addNeon(out, 0.85, 4);
+  if (!MOBILE) addCaustics(out, ecoTime, 0.16);
+  sandMats.set(m, out);
+  return out;
+}
+
+export async function buildStreetscape(scene, { mobile = false } = {}) {
+  const KITS = ['assets', 'vertical', 'street', 'ocean', 'seabed']; // models/assets/ の部品集（seabed：夜海不夜城の道路と海底）
+  MOBILE = mobile;
+  const loaded = await Promise.all(KITS.map((k) => Promise.all([loader.loadAsync(`models/assets/${k}.glb`), fetch(`models/assets/${k}.json`).then((r) => r.json())])));
+  const gltf = loaded[0][0];
+  const info = Object.assign({}, ...loaded.map((l) => l[1]));
+  const nodeOf = (name) => {
+    for (const [g] of loaded) {
+      const n = g.scene.getObjectByName(name);
+      if (n) return n;
+    }
+    return null;
+  };
+  const group = new THREE.Group();
+  scene.add(group);
+  const r = rng(77001);
+  const pick = (arr) => arr[Math.floor(r() * arr.length)];
+  const rand = (a, b) => a + r() * (b - a);
+
+  // 部品ごとに、置く場所（行列）をためておく
+  const placements = new Map(); // name → Matrix4[]
+  const colors = new Map(); // name → (THREE.Color|null)[]（部品の色にかける色。null = そのまま）
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const put = (name, x, y, z, yaw, sx = 1, sy = sx, sz = sx, color = null) => {
+    if (!info[name.split('#')[0]]) return;
+    if (!placements.has(name)) {
+      placements.set(name, []);
+      colors.set(name, []);
+    }
+    q.setFromAxisAngle(yAxis, yaw);
+    placements.get(name).push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz)));
+    colors.get(name).push(color);
+  };
+  // 小物を置いてよい地面か（シーンの中・建物の中・広場の目印の上は避ける）
+  const freeGround = (x, z, wallOk = false) => {
+    if (sceneCovers(x, z) || embedAt(x, z, 0.5)) return false;
+    if (TOWN.heightAt(x, z) > 0) return false;
+    if (!wallOk && TOWN.distAt(x, z) < 0.3) return false;
+    if (TOWN.HUB.ready && Math.hypot(x - TOWN.HUB.x, z - TOWN.HUB.z) < TOWN.HUB.r + 2) return false; // 中央広場の上には置かない
+    const P = TOWN.isInPlaza(x, z);
+    return !(P && Math.hypot(x - P.x, z - P.z) < 8);
+  };
+  const groundY = (x, z) => (TOWN.isInPlaza(x, z) ? 0.25 : TOWN.seabedY(x, z)); // 海底の起伏の上に
+
+  // ---------- ビル ----------
+  const scale = mobile ? 0.75 : 1; // スマホは小物を少なめに
+  let buildings = 0;
+  const skies = []; // 建てたタワーの場所（離して建てる）
+  const SKY_MAX = mobile ? 6 : 9;
+  // 建てたビルの高さを、足もとのマスに書いておく（あとで当たり判定の地図 TOWN.HEIGHT を、見た目のビルに合わせる）
+  const built = new Uint8Array(TOWN.HEIGHT.length);
+  const raise = (cx, cz, tx, tz, w, d, h) => {
+    const top = Math.min(255, Math.ceil(h));
+    const R = Math.ceil(Math.hypot(w, d) / 2) + 1;
+    for (let z = Math.floor(cz - R); z <= cz + R; z++) {
+      for (let x = Math.floor(cx - R); x <= cx + R; x++) {
+        const dx = x + 0.5 - cx;
+        const dz = z + 0.5 - cz;
+        if (Math.abs(dx * tx + dz * tz) > w / 2 || Math.abs(dz * tx - dx * tz) > d / 2) continue;
+        const i = x - TOWN.GRID.x0;
+        const j = z - TOWN.GRID.z0;
+        if (i < 0 || j < 0 || i >= TOWN.GRID.w || j >= TOWN.GRID.h) continue;
+        const k = j * TOWN.GRID.w + i;
+        if (built[k] < top) built[k] = top;
+      }
+    }
+  };
+  // ---------- 重なり防止：建てたビルの足もと（向きのある長方形）を覚えておき、新しいビルが重なったら建てない ----------
+  const occ = new Map(); // 16m のマス → 長方形の列
+  const CELL = 16;
+  const boxOf = (x, z, ux, uz, w, d) => {
+    const hw = w / 2;
+    const hd = d / 2;
+    const vx = -uz;
+    const vz = ux;
+    const pts = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [x + ux * a * hw + vx * b * hd, z + uz * a * hw + vz * b * hd]);
+    return { x, z, ux, uz, hw, hd, pts };
+  };
+  const sepAxis = (A, B, ax, az, tol) => {
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [px, pz] of A.pts) { const v = px * ax + pz * az; a0 = Math.min(a0, v); a1 = Math.max(a1, v); }
+    for (const [px, pz] of B.pts) { const v = px * ax + pz * az; b0 = Math.min(b0, v); b1 = Math.max(b1, v); }
+    return Math.min(a1, b1) - Math.max(a0, b0) <= tol;
+  };
+  const overlaps = (A, B, tol) => sepAxis(A, B, A.ux, A.uz, tol) || sepAxis(A, B, -A.uz, A.ux, tol) || sepAxis(A, B, B.ux, B.uz, tol) || sepAxis(A, B, -B.uz, B.ux, tol) ? false : true;
+  const cellsOf = (b) => {
+    const R = Math.hypot(b.hw, b.hd);
+    const out = [];
+    for (let i = Math.floor((b.x - R) / CELL); i <= Math.floor((b.x + R) / CELL); i++) for (let j = Math.floor((b.z - R) / CELL); j <= Math.floor((b.z + R) / CELL); j++) out.push(i + ',' + j);
+    return out;
+  };
+  const hits = (b, tol = 0.12) => {
+    // 埋めこんだシーン（店の外観と中・路地など）にかかるところには建てない（店の中にビルの壁が入りこまないように）
+    for (const [a, c] of [[0, 0], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = b.x + b.ux * a * b.hw * 0.95 - b.uz * c * b.hd * 0.95;
+      const z = b.z + b.uz * a * b.hw * 0.95 + b.ux * c * b.hd * 0.95;
+      if (sceneCovers(x, z) || embedAt(x, z, 0.6)) return true;
+    }
+    const seen = new Set();
+    for (const c of cellsOf(b)) for (const o of occ.get(c) || []) {
+      if (seen.has(o)) continue;
+      seen.add(o);
+      if (overlaps(b, o, tol)) return true;
+    }
+    return false;
+  };
+  const occupy = (b) => {
+    for (const c of cellsOf(b)) {
+      if (!occ.has(c)) occ.set(c, []);
+      occ.get(c).push(b);
+    }
+  };
+  // 区画の奥行き（壁から中へ、建物が続く長さ）
+  const availOf = (f) => {
+    let avail = 1;
+    while (avail < 32 && TOWN.heightAt(f.x - f.nx * (avail + 0.5), f.z - f.nz * (avail + 0.5)) > 0) avail += 1;
+    return avail;
+  };
+
+  // ---------- 海の建築（目印）：先に場所を決めて、そこにはふつうのビルを建てない ----------
+  const marks = []; // { name, x, z, yaw, sx, sy, sz, w, d, h, ux, uz }（ux,uz：建物の横向き）
+  const nearMark = (x, z, R) => marks.some((m) => Math.hypot(m.x - x, m.z - z) < R);
+  const okSpot = (x, z) => !sceneCovers(x, z) && !embedAt(x, z, 4) && !TOWN.isInPlaza(x, z) && Math.hypot(x - TOWN.ENTRANCE.x, z - TOWN.ENTRANCE.z) > 25;
+  {
+    const cands = [];
+    for (const f of TOWN.FRONTAGES) {
+      if (f.len < 9 || f.across < 8 || !okSpot(f.x, f.z)) continue; // 前がひらけた通り（遠くから見える）
+      const avail = availOf(f);
+      if (avail >= 6) cands.push({ f, avail, zone: zoneOf(f.area).id });
+    }
+    // 乱数で並べかえて、ほかの目印から離れたところへ。生活圏も1つに固まらないように
+    for (let i = cands.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [cands[i], cands[j]] = [cands[j], cands[i]];
+    }
+    const zoneUse = {};
+    for (const name of OCEAN) {
+      const a = info[name];
+      let done = false;
+      for (let R = 140; R >= 50 && !done; R -= 30) {
+        for (const c of cands) {
+          const { f, avail } = c;
+          if ((zoneUse[c.zone] || 0) >= (R > 80 ? 1 : 2)) continue;
+          const k = Math.min(rand(1.05, 1.3), (f.len - 1) / a.w, (avail + 0.5) / a.d); // 目印なので少し大きく（区画に収まるまで）
+          if (k < 0.85) continue;
+          const tx = -f.nz;
+          const tz = f.nx;
+          const along = rand(-1, 1) * Math.max(0, (f.len - a.w * k) / 2 - 0.3);
+          const d = a.d * k;
+          const x = f.x + tx * along - f.nx * (d / 2);
+          const z = f.z + tz * along - f.nz * (d / 2);
+          if (!okSpot(x, z) || nearMark(x, z, R)) continue;
+          marks.push({ name, across: f.across, x, z, yaw: Math.atan2(f.nx, f.nz), sx: k, sy: k, sz: k, w: a.w * k, d, h: a.h * k, ux: tx, uz: tz });
+          zoneUse[c.zone] = (zoneUse[c.zone] || 0) + 1;
+          done = true;
+          break;
+        }
+      }
+    }
+    // 門（O06）：道幅が門の口に合う道をまたいで。クラブ ABYSS の近くを優先
+    const ab = STAGE.embeds.abyss ? STAGE.embeds.abyss.view.world(0, 0) : null;
+    const gates = [];
+    const g = info[GATE];
+    for (const f of TOWN.FRONTAGES) {
+      if (f.len < g.d + 2 || f.across < 4.5 || f.across > GATE_OPEN * 1.6 - 0.3) continue;
+      const cx = f.x + f.nx * (f.across / 2);
+      const cz = f.z + f.nz * (f.across / 2);
+      if (!okSpot(cx, cz) || !okSpot(f.x, f.z) || nearMark(cx, cz, 45)) continue;
+      // 向かい側も建物（柱を立てる区画）があること
+      const ox = f.x + f.nx * (f.across + 1);
+      const oz = f.z + f.nz * (f.across + 1);
+      if (TOWN.heightAt(ox, oz) <= 0 || TOWN.heightAt(f.x - f.nx, f.z - f.nz) <= 0) continue;
+      // 少し広めの道（門が大きく見える）で、ABYSS から 40m くらい
+      const score = (ab ? Math.abs(Math.hypot(cx - ab.x, cz - ab.z) - 40) : 0) - f.across * 6 + r() * 25;
+      gates.push({ f, cx, cz, score });
+    }
+    gates.sort((a, b) => a.score - b.score);
+    if (gates.length) {
+      const { f, cx, cz } = gates[0];
+      const k = Math.max(1, (f.across + 0.3) / GATE_OPEN); // 口が道幅より狭くならないように
+      // 門の横（x）を道の幅の向きに、正面（+z）を道の先へ
+      marks.push({ name: GATE, x: cx, z: cz, yaw: Math.atan2(-f.nz, f.nx), sx: k, sy: Math.max(1, k * 0.95), sz: 1, w: g.w * k, d: g.d, h: g.h * Math.max(1, k * 0.95), ux: f.nx, uz: f.nz, gate: true });
+    }
+  }
+  // 海の建築の足もとも、重なり防止に入れておく（門は左右の柱だけ）
+  for (const m of marks) {
+    if (m.gate) {
+      const inner = (GATE_OPEN / 2) * m.sx;
+      const pw = m.w / 2 - inner;
+      for (const side of [-1, 1]) occupy(boxOf(m.x + m.ux * side * (inner + pw / 2), m.z + m.uz * side * (inner + pw / 2), m.ux, m.uz, pw, m.d));
+    } else occupy(boxOf(m.x, m.z, m.ux, m.uz, m.w, m.d));
+  }
+
+  // ---------- 区画の土地を、面している通りどうしで分ける ----------
+  // 道に面した壁から内側へ同時に広げて、どのマスがどの通りのものかを決める（区画の表と裏の通りで、ちょうど半分ずつになる）
+  // → ビルの奥行きは、その通りの土地の中まで（裏の通りから見て、ビルの背中が見えないように）
+  const { w: GW0, h: GH0, x0: GX0, z0: GZ0 } = TOWN.GRID;
+  const owner = new Int32Array(TOWN.HEIGHT.length).fill(-1);
+  const cellAt = (x, z) => {
+    const i = Math.floor(x - GX0);
+    const j = Math.floor(z - GZ0);
+    return i < 0 || j < 0 || i >= GW0 || j >= GH0 ? -1 : j * GW0 + i;
+  };
+  // 地図の壁には、同じ壁が2回（ぴったり重なって、または 1m 以内に平行に）入っていることがある → 長いほうだけ使う
+  const dup = new Set();
+  {
+    const G = new Map();
+    TOWN.FRONTAGES.forEach((f, fi) => {
+      const key = Math.floor(f.x / 20) + ',' + Math.floor(f.z / 20);
+      if (!G.has(key)) G.set(key, []);
+      G.get(key).push(fi);
+    });
+    TOWN.FRONTAGES.forEach((f, fi) => {
+      const gx = Math.floor(f.x / 20);
+      const gz = Math.floor(f.z / 20);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const gi of G.get(gx + a + ',' + (gz + b)) || []) {
+        if (gi === fi || dup.has(gi) || dup.has(fi)) continue;
+        const g = TOWN.FRONTAGES[gi];
+        if (g.nx * f.nx + g.nz * f.nz < 0.97) continue;
+        const dx = g.x - f.x;
+        const dz = g.z - f.z;
+        if (Math.abs(dx * f.nx + dz * f.nz) > 1.0) continue; // 壁の線が 1m 以上ずれていれば別の壁
+        const al = -dx * f.nz + dz * f.nx; // f の壁にそった、g のまん中の位置
+        const ov = Math.min(f.len / 2, al + g.len / 2) - Math.max(-f.len / 2, al - g.len / 2);
+        if (ov < Math.min(f.len, g.len) * 0.5) continue;
+        dup.add(g.len > f.len || (g.len === f.len && gi < fi) ? fi : gi);
+      }
+    });
+  }
+  {
+    let queue = [];
+    TOWN.FRONTAGES.forEach((f, fi) => {
+      if (dup.has(fi) || f.across < 3 || f.len < 2.5 || sceneCovers(f.x, f.z)) return;
+      for (let a = -f.len / 2; a <= f.len / 2; a += 0.5) {
+        for (const dd of [0.5, 1.2]) {
+          const k = cellAt(f.x - f.nz * a - f.nx * dd, f.z + f.nx * a - f.nz * dd);
+          if (k >= 0 && TOWN.HEIGHT[k] && owner[k] < 0) {
+            owner[k] = fi;
+            queue.push(k);
+          }
+        }
+      }
+    });
+    while (queue.length) {
+      const next = [];
+      for (const k of queue) {
+        const i = k % GW0;
+        const j = (k - i) / GW0;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ii = i + di;
+          const jj = j + dj;
+          if (ii < 0 || jj < 0 || ii >= GW0 || jj >= GH0) continue;
+          const kk = jj * GW0 + ii;
+          if (!TOWN.HEIGHT[kk] || owner[kk] >= 0) continue;
+          owner[kk] = owner[k];
+          next.push(kk);
+        }
+      }
+      queue = next;
+    }
+  }
+  // 通り fi の土地の、壁から内側への深さ（along の位置で）
+  const ownDepth = (fi, f, along) => {
+    let d = 0;
+    let started = false;
+    while (d < 32) {
+      const k = cellAt(f.x - f.nz * along - f.nx * (d + 0.5), f.z + f.nx * along - f.nz * (d + 0.5));
+      if (k >= 0 && !started && !TOWN.HEIGHT[k] && d < 1) {
+        d++; // 壁の線のすぐ内側がまだ道のマス
+        continue;
+      }
+      if (k < 0 || owner[k] !== fi) break;
+      started = true;
+      d++;
+    }
+    return started ? d : 0;
+  };
+
+  // ---------- 通りごとに、ビルを横に並べる ----------
+  // 広い通りから順に建てる（大通りの並びがきれいにそろい、裏の細い通りは空いているところだけ）
+  for (const fi of dup) TOWN.FRONTAGES[fi].slots = []; // 重なった壁は使わない（看板・小物も付けない）
+  const order = TOWN.FRONTAGES.filter((f, fi) => !dup.has(fi) && f.len >= 2.5 && !sceneCovers(f.x, f.z)).sort((a, b) => b.across - a.across || b.len - a.len);
+  const nCount = {}; // 店・ビルを何軒ずつ建てたか（同じものばかりにならないように）
+  for (const f of order) {
+    const fi = TOWN.FRONTAGES.indexOf(f);
+    const tx = -f.nz;
+    const tz = f.nx;
+    const yaw = Math.atan2(f.nx, f.nz);
+    // この通りの土地の奥行き（区画の表と裏で分けたあと）。ビルごとにも測りなおす
+    let avail = 0;
+    for (let a = -f.len / 2 + 0.5; a < f.len / 2; a += 1) avail = Math.max(avail, ownDepth(fi, f, a));
+    avail = Math.min(16, avail + 0.6);
+    if (avail < 2) {
+      f.slots = [];
+      f.facadeH = f.h;
+      continue;
+    }
+    const zone = zoneOf(f.area).id;
+    const st = STYLE[f.area?.id] || STYLE[STYLE_OF_ZONE[zone]] || STYLE.kyaba;
+    // この通りのビルの高さのめやす：元の建物の高さを、エリアの高さの幅に収める。細い道は低く
+    const cap = f.across < 6 ? 11 : f.across < 10 ? 24 : Infinity;
+    const H = Math.min(THREE.MathUtils.clamp(f.h * 0.8, st.band[0], st.band[1]), cap);
+    let s = -f.len / 2;
+    let prevH = null;
+    let prev = '';
+    let prev2 = '';
+    let minH = Infinity;
+    f.slots = [];
+    while (s < f.len / 2 - 1.2) {
+      const rest = f.len / 2 - s;
+      const fits = (n) => info[n] && info[n].w * 0.85 <= rest && info[n].d * 0.42 <= avail && n !== prev && n !== prev2;
+      let cands = st.set.filter((n) => fits(n) && info[n].h >= H * 0.55 && info[n].h <= Math.min(H * 1.6, cap * 1.15));
+      if (!cands.length) cands = st.set.filter((n) => fits(n) && info[n].h <= cap * 1.15);
+      if (!cands.length) cands = NARROW.filter((n) => fits(n) && info[n].h <= cap * 1.3);
+      // 街の目印になるタワー：大通りぞいの奥行きのある区画に、ほかのタワーから離して
+      let name = null;
+      if (SKY_ZONES.has(zone) && skies.length < SKY_MAX && avail >= 12 && f.across >= 10 && r() < 0.08) {
+        const cand = pick(V_SKY);
+        const cx = f.x + tx * (s + info[cand].w / 2);
+        const cz = f.z + tz * (s + info[cand].w / 2);
+        if (rest >= info[cand].w * 0.9 && skies.every((p) => Math.hypot(p.x - cx, p.z - cz) > 70)) name = cand;
+      }
+      if (!name) {
+        if (!cands.length) {
+          // 入るビルが無い：前のビルを少し広げてすき間をうめる
+          const last = f.slots[f.slots.length - 1];
+          if (last && Math.abs(last.s + last.w - s) < 0.01 && rest < last.w * 0.3) last.grow = rest;
+          break;
+        }
+        // となりと高さが近いもの・街にまだ少ないものほど選ばれやすく
+        const ref = prevH ?? H;
+        let tot = 0;
+        const wts = cands.map((n) => {
+          const wt = 1 / (1 + Math.abs(info[n].h - ref) / 5) / (1 + (nCount[n] || 0) / 60);
+          tot += wt;
+          return wt;
+        });
+        let x = r() * tot;
+        name = cands[cands.length - 1];
+        for (let i = 0; i < cands.length; i++) if ((x -= wts[i]) <= 0) { name = cands[i]; break; }
+      }
+      const a = info[name];
+      let sx = rand(0.97, 1.03);
+      let w = a.w * sx;
+      if (w > rest) {
+        sx = rest / a.w;
+        w = rest;
+      } else if (rest - w < 2.2) {
+        // 残りが細すぎる：このビルで最後までうめる（広げすぎない）
+        const k = rest / a.w;
+        if (k <= 1.28) {
+          sx = k;
+          w = rest;
+        }
+      }
+      // 正面は壁の線にそろえる。奥行きは区画まで。ほかのビルに重なるなら浅くする（それでもだめなら少しずらす）
+      const along = s + w / 2;
+      // このビルの土地の奥行き（まん中で測る。はしは角で、となりの通りの土地になっていることがある → 重なりは下の判定で防ぐ）
+      const here = Math.max(ownDepth(fi, f, along), (ownDepth(fi, f, s + 0.4) + ownDepth(fi, f, along) + ownDepth(fi, f, s + w - 0.4)) / 3) + 0.6;
+      let d = Math.min(avail, here, a.d * 1.15);
+      if (d < 2) {
+        s += 1;
+        prevH = null;
+        continue;
+      }
+      const dMin = Math.min(Math.max(2.2, a.d * 0.42), d);
+      let box = null;
+      for (; d >= dMin; d -= 0.75) {
+        const b = boxOf(f.x + tx * along - f.nx * (d / 2), f.z + tz * along - f.nz * (d / 2), tx, tz, w, d);
+        if (!hits(b)) {
+          box = b;
+          break;
+        }
+      }
+      if (!box) {
+        s += 1;
+        prevH = null;
+        continue;
+      }
+      occupy(box);
+      const sz = d / a.d;
+      const sy = rand(0.92, 1.14); // 高さを少しずつ変える（屋根の線がそろいすぎないように）
+      if (V_SKY.includes(name)) skies.push({ x: box.x, z: box.z });
+      const besideMark = marks.some((m) => Math.hypot(m.x - box.x, m.z - box.z) < m.w / 2 + w / 2 + 4);
+      f.slots.push({ name, s, w, sx, sy, sz, d, h: a.h * sy, cx: box.x, cz: box.z, nearMark: besideMark });
+      nCount[name] = (nCount[name] || 0) + 1;
+      prev2 = prev;
+      prev = name;
+      prevH = a.h * sy;
+      s += w;
+    }
+    for (const sl of f.slots) {
+      const w = sl.w + (sl.grow || 0);
+      const sx = sl.sx * (w / sl.w);
+      const cx = sl.cx + tx * ((sl.grow || 0) / 2);
+      const cz = sl.cz + tz * ((sl.grow || 0) / 2);
+      sl.w = w;
+      sl.sx = sx;
+      sl.paint = paintFor(zone, sl.name);
+      put(sl.name, cx, 0, cz, yaw, sx, sl.sy, sl.sz, sl.paint);
+      raise(cx, cz, tx, tz, w, sl.d, sl.h);
+      minH = Math.min(minH, sl.h);
+      buildings++;
+    }
+    f.facadeH = Number.isFinite(minH) ? minH : f.h; // 看板の高さの上限（city.js）
+  }
+  // ---------- すき間うめ：通りに面しているのに、まだビルの無いところ（角・短い壁）に、幅を合わせたビルを ----------
+  const covered = (x, z) => {
+    for (const o of occ.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || []) {
+      const dx = x - o.x;
+      const dz = z - o.z;
+      if (Math.abs(dx * o.ux + dz * o.uz) <= o.hw + 0.05 && Math.abs(-dx * o.uz + dz * o.ux) <= o.hd + 0.6) return true;
+    }
+    return false;
+  };
+  let filled = 0;
+  const backRects = []; // ビルの裏のかたまり（平らな屋上）：屋上のサンゴ畑に使う
+  for (const f of order) {
+    if (f.across < 4) continue;
+    const tx = -f.nz;
+    const tz = f.nx;
+    const yaw = Math.atan2(f.nx, f.nz);
+    const zone = zoneOf(f.area).id;
+    const st = STYLE[f.area?.id] || STYLE[STYLE_OF_ZONE[zone]] || STYLE.kyaba;
+    // まだビルの無い区間を探す
+    const gaps = [];
+    let g0 = null;
+    for (let a = -f.len / 2 + 0.25; a <= f.len / 2; a += 0.5) {
+      const x = f.x + tx * a - f.nx * 0.7;
+      const z = f.z + tz * a - f.nz * 0.7;
+      const open = TOWN.heightAt(x, z) > 0 && !covered(x, z);
+      if (open && g0 === null) g0 = a - 0.25;
+      if (!open && g0 !== null) {
+        gaps.push([g0, a - 0.25]);
+        g0 = null;
+      }
+    }
+    if (g0 !== null) gaps.push([g0, f.len / 2]);
+    for (const [a0, a1] of gaps) {
+      let s0 = a0;
+      while (a1 - s0 >= 1.6) {
+        const W = Math.min(a1 - s0, 8);
+        // となりのビルの高さに近く、幅の合うビル
+        const nb = f.slots.filter((sl) => Math.abs(sl.s - (s0 + W)) < 1 || Math.abs(sl.s + sl.w - s0) < 1);
+        const ref = nb.length ? nb.reduce((t, sl) => t + sl.h, 0) / nb.length : st.band[0] + 4;
+        const cands = [...st.set, ...NARROW].filter((n) => info[n] && W / info[n].w >= 0.6 && W / info[n].w <= 1.5 && info[n].h <= ref * 1.6 + 3);
+        if (!cands.length) break;
+        cands.sort((p, q) => Math.abs(info[p].h - ref) + Math.abs(info[p].w - W) * 2 - (Math.abs(info[q].h - ref) + Math.abs(info[q].w - W) * 2));
+        const name = cands[Math.floor(r() * Math.min(2, cands.length))];
+        const a = info[name];
+        const along = s0 + W / 2;
+        let box = null;
+        let d;
+        for (d = Math.min(a.d, 7); d >= 1.6; d -= 0.5) {
+          const b = boxOf(f.x + tx * along - f.nx * (d / 2), f.z + tz * along - f.nz * (d / 2), tx, tz, W, d);
+          if (!hits(b, 0.2)) {
+            box = b;
+            break;
+          }
+        }
+        if (!box) {
+          s0 += 1;
+          continue;
+        }
+        occupy(box);
+        const sx = W / a.w;
+        const sy = rand(0.92, 1.14);
+        const paint = paintFor(zone, name);
+        put(name, box.x, 0, box.z, yaw, sx, sy, d / a.d, paint);
+        raise(box.x, box.z, tx, tz, W, d, a.h * sy);
+        f.slots.push({ name, s: s0, w: W, sx, sy, sz: d / a.d, d, h: a.h * sy, cx: box.x, cz: box.z, fill: true, paint });
+        buildings++;
+        filled++;
+        s0 += W;
+      }
+    }
+    f.slots.sort((p, q) => p.s - q.s);
+    if (f.slots.length) f.facadeH = Math.min(...f.slots.map((sl) => sl.h));
+  }
+
+  // ---------- ビルの飾り：ネオン管のふち・屋上のもの（ビルごとに形を変えて、同じ箱の並びに見えないように） ----------
+  buildDecor(group, TOWN.FRONTAGES, mobile);
+
+  // 海の建築を建てる。門は柱の下だけ固くする（口の下は泳いで通れる）
+  for (const m of marks) {
+    put(m.name, m.x, 0, m.z, m.yaw, m.sx, m.sy, m.sz);
+    if (m.gate) {
+      const inner = (GATE_OPEN / 2) * m.sx;
+      const pw = m.w / 2 - inner;
+      for (const side of [-1, 1]) {
+        const c = inner + pw / 2;
+        raise(m.x + m.ux * side * c, m.z + m.uz * side * c, m.ux, m.uz, pw, m.d, m.h);
+      }
+    } else raise(m.x, m.z, m.ux, m.uz, m.w, m.d, m.h);
+    buildings++;
+  }
+  // 当たり判定の地図を、見た目のビルに合わせる：ビルの下のマスはそのビルの高さに。
+  // ビルの無い区画のマス（元の建物だけ）は、近くのビルの高さに（見えない高い壁を残さない）
+  {
+    const { w: GW, h: GH } = TOWN.GRID;
+    const HT = TOWN.HEIGHT;
+    const orig = HT.slice();
+    // ビルの下のマスは、そのビルの高さに
+    // 埋めこんだシーンのマスは、シーンのものなので変えない・埋めない
+    const inScene = new Uint8Array(HT.length);
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+      const k = j * GW + i;
+      if (!HT[k]) continue;
+      const x = TOWN.GRID.x0 + i + 0.5;
+      const z = TOWN.GRID.z0 + j + 0.5;
+      if (sceneCovers(x, z) || embedAt(x, z, 1.0)) inScene[k] = 1;
+    }
+    for (let k = 0; k < HT.length; k++) if (HT[k] && built[k] && !inScene[k]) HT[k] = built[k];
+    // ビルの無いマス：元の建物（同じ高さでつながったマスのまとまり）ごとに、1つの高さにそろえる。
+    // 高さは、まわりの建てたビルのいちばん低いものより少し低く（通りからは前のビルにかくれる。当たり判定もこの高さ）
+    const comp = new Int32Array(HT.length).fill(-1);
+    const stack = [];
+    let nComp = 0;
+    for (let k0 = 0; k0 < HT.length; k0++) {
+      if (!orig[k0] || built[k0] || comp[k0] >= 0 || inScene[k0]) continue;
+      const cells = [];
+      comp[k0] = nComp;
+      stack.push(k0);
+      let lowNear = Infinity;
+      while (stack.length) {
+        const k = stack.pop();
+        cells.push(k);
+        const i = k % GW;
+        const j = (k - i) / GW;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ii = i + di;
+          const jj = j + dj;
+          if (ii < 0 || jj < 0 || ii >= GW || jj >= GH) continue;
+          const kk = jj * GW + ii;
+          if (built[kk]) lowNear = Math.min(lowNear, built[kk]);
+          if (comp[kk] >= 0 || !orig[kk] || built[kk] || inScene[kk] || orig[kk] !== orig[k0]) continue;
+          comp[kk] = nComp;
+          stack.push(kk);
+        }
+      }
+      const h = Math.max(3, Math.min(orig[k0], Number.isFinite(lowNear) ? Math.floor(lowNear * 0.85) : 8));
+      for (const k of cells) HT[k] = h;
+      nComp++;
+    }
+    // ビルの無い区画のマス（区画の奥・ビルとビルのすき間）は、飾りのない「ビルの裏側」のかたまりで埋める
+    // （上から見て地面が見えないように。高さは当たり判定と同じ）。同じ高さのマスは長方形にまとめる
+    const runs = new Map(); // "i0,i1,h" → 前の行の長方形
+    const rects = backRects;
+    for (let j = 0; j < GH; j++) {
+      const now = new Map();
+      let i = 0;
+      while (i < GW) {
+        const k = j * GW + i;
+        if (!HT[k] || built[k] || inScene[k]) {
+          i++;
+          continue;
+        }
+        const h = HT[k];
+        let i1 = i;
+        while (i1 + 1 < GW && HT[j * GW + i1 + 1] === h && !built[j * GW + i1 + 1] && !inScene[j * GW + i1 + 1]) i1++;
+        const key = i + ',' + i1 + ',' + h;
+        const R = runs.get(key);
+        if (R) {
+          R.j1 = j;
+          now.set(key, R);
+        } else {
+          const nr = { i0: i, i1, j0: j, j1: j, h };
+          rects.push(nr);
+          now.set(key, nr);
+        }
+        i = i1 + 1;
+      }
+      runs.clear();
+      for (const [k2, v] of now) runs.set(k2, v);
+    }
+    const CH = 64; // かたまりごとに分けて、見えないところは描かない
+    const chunks = new Map();
+    const br = rng(6262);
+    const bcol = new THREE.Color();
+    for (const R of rects) {
+      const x0 = TOWN.GRID.x0 + R.i0 + 0.15;
+      const x1 = TOWN.GRID.x0 + R.i1 + 1 - 0.15;
+      const z0 = TOWN.GRID.z0 + R.j0 + 0.15;
+      const z1 = TOWN.GRID.z0 + R.j1 + 1 - 0.15;
+      const key = Math.floor(x0 / CH) + ',' + Math.floor(z0 / CH);
+      if (!chunks.has(key)) chunks.set(key, []);
+      const g = new THREE.BoxGeometry(x1 - x0, R.h, z1 - z0);
+      g.translate((x0 + x1) / 2, R.h / 2, (z0 + z1) / 2);
+      g.deleteAttribute('uv');
+      // かたまりごとの壁の色と、壁の種類（BACK_LOOK）
+      const nv = g.attributes.position.count;
+      bcol.set(BACK_LOOK.colors[Math.floor(br() * BACK_LOOK.colors.length)]).offsetHSL(0, 0, (br() - 0.5) * 0.06);
+      const kr = br();
+      const kind = kr < BACK_LOOK.kinds[0] ? 0 : kr < BACK_LOOK.kinds[0] + BACK_LOOK.kinds[1] ? 1 : 2;
+      const cols = new Float32Array(nv * 3), bk = new Float32Array(nv * 3);
+      const sd = br();
+      for (let v = 0; v < nv; v++) {
+        cols.set([bcol.r, bcol.g, bcol.b], v * 3);
+        bk.set([sd, kind, R.h], v * 3);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      g.setAttribute('aBk', new THREE.BufferAttribute(bk, 3));
+      chunks.get(key).push(g);
+    }
+    const backMat = addCaustics(backFacade(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#16242c' })), ecoTime, 0.22);
+    let backTris = 0;
+    for (const list of chunks.values()) {
+      const merged = mergeGeometries(list);
+      list.forEach((g) => g.dispose());
+      backTris += merged.index.count / 3;
+      const mesh = new THREE.Mesh(merged, backMat);
+      mesh.name = 'backs';
+      group.add(mesh);
+    }
+    console.info(`[streetscape] ビルの裏のかたまり ${rects.length} 個、三角形 ${backTris}`);
+  }
+
+  // ---------- 小物：ビルの前の歩道 ----------
+  for (const f of TOWN.FRONTAGES) {
+    if (!f.slots) continue;
+    const tx = -f.nz;
+    const tz = f.nx;
+    const yaw = Math.atan2(f.nx, f.nz);
+    const at = (along, out) => ({ x: f.x + tx * along + f.nx * out, z: f.z + tz * along + f.nz * out });
+    const host = f.area?.id === 'host';
+    const curb = f.across >= 6 ? Math.min(f.across / 2 - 0.5, 2.8) : null; // 歩道のふち
+    for (const sl of f.slots) {
+      const mid = sl.s + sl.w / 2;
+      const roll = () => r() < scale;
+      // ゴミ袋のかたまり（＋段ボール・空き缶）
+      if (r() < 0.38 && roll()) {
+        const base = sl.s + rand(0.5, Math.max(0.6, sl.w - 0.5));
+        const n = 2 + Math.floor(r() * 3);
+        for (let k = 0; k < n; k++) {
+          const p = at(base + rand(-0.45, 0.45), rand(0.35, 0.8));
+          if (freeGround(p.x, p.z, true)) put(pick(BAGS), p.x, groundY(p.x, p.z), p.z, r() * Math.PI * 2, rand(0.85, 1.25));
+        }
+        if (r() < 0.5) {
+          const p = at(base + rand(-0.9, 0.9), rand(0.3, 0.6));
+          if (freeGround(p.x, p.z, true)) put('L08_Cardboard_Box', p.x, groundY(p.x, p.z), p.z, r() * Math.PI * 2, rand(0.8, 1.3));
+        }
+        const cans = Math.floor(r() * 4);
+        for (let k = 0; k < cans; k++) {
+          const p = at(base + rand(-1.4, 1.4), rand(0.4, 1.6));
+          if (freeGround(p.x, p.z)) put(pick(CANS), p.x, groundY(p.x, p.z), p.z, r() * Math.PI * 2, 1);
+        }
+      }
+      // 自販機（1〜2台）と、空き缶入れ
+      if (r() < 0.1 && sl.w > 2.4) {
+        const n = r() < 0.4 ? 2 : 1;
+        for (let k = 0; k < n; k++) {
+          const p = at(mid + (k - (n - 1) / 2) * 1.05, 0.4);
+          if (freeGround(p.x, p.z, true)) put(pick(VENDING), p.x, groundY(p.x, p.z), p.z, yaw, 1);
+        }
+        const p = at(mid + (n / 2) * 1.05 + 0.4, 0.35);
+        if (r() < 0.6 && freeGround(p.x, p.z, true)) put('L26_Can_Recycling_Bin', p.x, groundY(p.x, p.z), p.z, yaw, 1);
+      }
+      // 食べ物の店の前：屋台（丸いすつき）・ちょうちん・ガスボンベ・メニュー
+      if (FOOD_SHOPS.has(sl.name)) {
+        if (r() < 0.15 && f.across >= 5.5) {
+          const p = at(mid + rand(-0.3, 0.3) * sl.w, 1.1);
+          if (freeGround(p.x, p.z)) {
+            put('P23_Street_Food_Stall', p.x, groundY(p.x, p.z), p.z, yaw, 1);
+            for (let k = 0; k < 3; k++) {
+              const q2 = at(mid + (k - 1) * 0.55, 1.95);
+              if (r() < 0.75 && freeGround(q2.x, q2.z)) put('P07_Stool', q2.x, groundY(q2.x, q2.z), q2.z, r() * Math.PI, 1);
+            }
+          }
+        }
+        if (r() < 0.35) {
+          const p = at(sl.s + rand(0.4, Math.max(0.5, sl.w - 0.4)), 0.3);
+          if (freeGround(p.x, p.z, true)) put(r() < 0.6 ? 'P16_Gas_Cylinder' : 'P21_Crate', p.x, groundY(p.x, p.z), p.z, r() * Math.PI * 2, 1);
+        }
+        if (r() < 0.3) {
+          const p = at(mid + rand(-0.4, 0.4) * sl.w, 0.8);
+          if (freeGround(p.x, p.z, true)) put(r() < 0.5 ? 'P14_Menu_Board' : 'P22_Lantern', p.x, groundY(p.x, p.z), p.z, yaw + rand(-0.3, 0.3), 1);
+        }
+      }
+      // 壁にそって止めた自転車
+      if (r() < 0.09 * scale) {
+        const p = at(sl.s + rand(0.8, Math.max(0.9, sl.w - 0.8)), 0.45);
+        if (freeGround(p.x, p.z, true)) put(pick(BIKES), p.x, groundY(p.x, p.z), p.z, yaw + Math.PI / 2 + rand(-0.15, 0.15), 1);
+      }
+      // 室外機・ダクト・ビールケース・傘・立て看板・ゴミ箱・シャッター
+      const extras = [
+        ['L15_Outdoor_AC', 0.14, 0.3, yaw],
+        ['L25_Exhaust_Duct', 0.05, 0.35, yaw],
+        [r() < 0.5 ? 'L19_Beer_Crate' : 'L20_Stacked_Beer_Crates', 0.07, 0.35, yaw + rand(-0.3, 0.3)],
+        [r() < 0.5 ? 'L23_Open_Vinyl_Umbrella' : 'L24_Folded_Umbrella', 0.04, 0.5, r() * Math.PI * 2],
+        ['T19_A_Frame_Menu_Board', 0.08, 0.9, yaw + rand(-0.4, 0.4)],
+        ['T16_Standing_Advertisement', 0.05, 0.8, yaw],
+        ['L09_Street_Bin', 0.04, 0.5, yaw],
+        ['L28_Graffiti_Shutter', 0.03, 0.06, yaw],
+        ['P19_Planter', 0.04, 0.45, yaw],
+        ['P15_Scooter', 0.04, 0.6, yaw + Math.PI / 2 + rand(-0.2, 0.2)],
+        ['P20_AC_Unit', 0.05, 0.25, yaw],
+        ['P09_Cardboard_Boxes', 0.04, 0.35, yaw + rand(-0.4, 0.4)],
+        ['P04_Recycling_Bin', 0.02, 0.35, yaw],
+        ['P24_Litter_Cluster', 0.05, 1.0, r() * Math.PI * 2],
+      ];
+      for (const [name, p0, out, ry] of extras) {
+        if (r() >= p0 * scale) continue;
+        const p = at(sl.s + rand(0.6, Math.max(0.7, sl.w - 0.6)), out);
+        if (freeGround(p.x, p.z, true)) put(name, p.x, groundY(p.x, p.z), p.z, ry, 1);
+      }
+      // ホストクラブのエリア：壁にホストの看板
+      if (host && r() < 0.35) {
+        const tall = r() < 0.4;
+        const name = tall ? pick(HOST_TALL) : pick(HOST_FLAT);
+        const y = Math.max(2.4, Math.min(sl.h - (tall ? 3.4 : 1.2), tall ? 3 : 3.4 + r() * 3));
+        const p = at(mid + rand(-0.3, 0.3) * sl.w, 0.08);
+        put(name, p.x, y, p.z, yaw, 1);
+      }
+      // 歩道のふち：電柱・街灯・標識・コーン・柵
+      if (curb != null) {
+        const curbs = [
+          ['T02_Street_Lamp', 0.12, yaw],
+          [pick(ROAD_SIGNS), 0.05, yaw],
+          ['L14_Traffic_Cone', 0.04, r() * Math.PI],
+          ['L16_Pedestrian_Rail', 0.04, yaw],
+          ['L18_Bench', 0.02, yaw + Math.PI],
+          ['P17_Payphone', 0.012, yaw],
+          ['P11_Mailbox', 0.012, yaw],
+          ['YP01_streetlight', 0.05, yaw + Math.PI],
+          ['YP02_cycle_rack', 0.02, yaw + Math.PI / 2],
+          ['YP03_utility_bin', 0.02, yaw],
+        ];
+        for (const [name, p0, ry] of curbs) {
+          if (r() >= p0) continue;
+          const p = at(sl.s + rand(0.5, Math.max(0.6, sl.w - 0.5)), curb);
+          if (freeGround(p.x, p.z)) put(name, p.x, groundY(p.x, p.z), p.z, ry, 1);
+        }
+        // 広い道：信号機と、横断歩道の信号
+        if (f.across >= 10 && r() < 0.03) {
+          const p = at(mid, curb);
+          if (freeGround(p.x, p.z)) put(r() < 0.6 ? 'T03_Road_Traffic_Signal' : 'T04_Pedestrian_Signal', p.x, 0, p.z, yaw, 1);
+        }
+        // マンホール
+        if (r() < 0.04) {
+          const p = at(mid, Math.min(f.across / 2, curb + 1.2));
+          if (freeGround(p.x, p.z)) put('L17_Manhole', p.x, 0.01, p.z, r() * Math.PI, 1);
+        }
+      }
+    }
+  }
+
+  // ---------- 電柱と電線：歩道のふちに、通りにそって一定の間かくで1列に。となりの電柱どうしを電線でつなぐ ----------
+  //  ・電柱どうしは POLE_GAP m 以上はなす（向かいの歩道にも立てない → 片側にだけ並ぶ）
+  //  ・腕木（横の棒）は道を横切る向きに。電線は通りにそって、腕木の碍子どうし・柱の下の通信線をつなぐ
+  //  ・とても広い道（向かいまで 24m 以上）は、電柱ではなく街灯と信号だけ
+  {
+    const POLE_GAP = 20;
+    const GRID = 10;
+    const grid = new Map();
+    const keyOf = (x, z) => `${Math.floor(x / GRID)},${Math.floor(z / GRID)}`;
+    const near = (x, z, d) => {
+      const gi = Math.floor(x / GRID);
+      const gj = Math.floor(z / GRID);
+      const R = Math.ceil(d / GRID);
+      for (let i = gi - R; i <= gi + R; i++) {
+        for (let j = gj - R; j <= gj + R; j++) {
+          for (const o of grid.get(`${i},${j}`) || []) if (Math.hypot(o.x - x, o.z - z) < d) return o;
+        }
+      }
+      return null;
+    };
+    const addTo = (o) => {
+      const k = keyOf(o.x, o.z);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(o);
+    };
+    // 街灯・信号のすぐそばには立てない
+    const others = [];
+    for (const n of ['T02_Street_Lamp', 'YP01_streetlight', 'T03_Road_Traffic_Signal', 'T04_Pedestrian_Signal']) {
+      for (const M of placements.get(n) || []) others.push({ x: M.elements[12], z: M.elements[14] });
+    }
+    const otherGrid = new Map();
+    for (const o of others) {
+      const k = keyOf(o.x, o.z);
+      if (!otherGrid.has(k)) otherGrid.set(k, []);
+      otherGrid.get(k).push(o);
+    }
+    const nearOther = (x, z, d) => {
+      const gi = Math.floor(x / GRID);
+      const gj = Math.floor(z / GRID);
+      for (let i = gi - 1; i <= gi + 1; i++) for (let j = gj - 1; j <= gj + 1; j++) for (const o of otherGrid.get(`${i},${j}`) || []) if (Math.hypot(o.x - x, o.z - z) < d) return true;
+      return false;
+    };
+    const poles = [];
+    for (const f of TOWN.FRONTAGES) {
+      if (!(f.across >= 6 && f.across < 24) || f.len < 3) continue;
+      const curb = Math.min(f.across / 2 - 0.5, 2.8);
+      const tx = -f.nz;
+      const tz = f.nx;
+      for (let s = 1; s <= f.len - 1; s += 2.5) {
+        const x = f.x + tx * s + f.nx * curb;
+        const z = f.z + tz * s + f.nz * curb;
+        if (near(x, z, POLE_GAP) || nearOther(x, z, 2.5) || !freeGround(x, z)) continue;
+        const o = { x, z, tx, tz, nx: f.nx, nz: f.nz, y: groundY(x, z) };
+        addTo(o);
+        poles.push(o);
+      }
+    }
+    for (const o of poles) put('T01_Utility_Pole', o.x, o.y, o.z, Math.atan2(o.nx, o.nz) + Math.PI / 2, 1);
+    // 電線：電柱ごとに、通りの前とうしろの、いちばん近い電柱へ（同じ通りにそっているものだけ）
+    const segs = [];
+    const done = new Set();
+    let spans = 0;
+    const sag = (ax, ay, az, bx, by, bz, k) => {
+      const n = 8;
+      let px = ax;
+      let py = ay;
+      let pz = az;
+      for (let i = 1; i <= n; i++) {
+        const t = i / n;
+        const x = ax + (bx - ax) * t;
+        const y = ay + (by - ay) * t - Math.sin(t * Math.PI) * k;
+        const z = az + (bz - az) * t;
+        segs.push(px, py, pz, x, y, z);
+        px = x;
+        py = y;
+        pz = z;
+      }
+    };
+    poles.forEach((a, ia) => {
+      for (const dir of [1, -1]) {
+        let best = null;
+        let bd = 1e9;
+        poles.forEach((b, ib) => {
+          if (ib === ia) return;
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          const d = Math.hypot(dx, dz);
+          if (d > POLE_GAP * 1.9 || d >= bd) return;
+          const along = (dx * a.tx + dz * a.tz) * dir;
+          if (along < d * 0.94) return; // 通りにそっていない（角をまがる・向かいの通り）はつながない
+          best = ib;
+          bd = d;
+        });
+        if (best == null) continue;
+        const key = ia < best ? `${ia}-${best}` : `${best}-${ia}`;
+        if (done.has(key)) continue;
+        const b = poles[best];
+        // とちゅうに建物があればつながない
+        let blocked = false;
+        for (let t = 0.2; t < 0.9; t += 0.2) if (TOWN.heightAt(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) > 0) blocked = true;
+        if (blocked) continue;
+        done.add(key);
+        spans++;
+        // 腕木の向き（道を横切る向き）。となりの電柱と向きがそろうように、法線の向きを合わせる
+        const flip = a.nx * b.nx + a.nz * b.nz < 0 ? -1 : 1;
+        const k = 0.35 + bd * 0.012;
+        for (const w of [-0.78, 0.78]) sag(a.x + a.nx * w, a.y + 5.58, a.z + a.nz * w, b.x + b.nx * w * flip, b.y + 5.58, b.z + b.nz * w * flip, k);
+        sag(a.x, a.y + 4.1, a.z, b.x, b.y + 4.1, b.z, k * 1.4); // 柱の下のほうの通信線（少し太くたるむ）
+      }
+    });
+    if (segs.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
+      const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#141820' }));
+      lines.name = 'power-lines';
+      group.add(lines);
+    }
+    console.info(`[streetscape] 電柱 ${poles.length} 本、電線 ${spans} 区間`);
+  }
+
+  // ---------- 店からもれる暖かい光：店先の地面に、だいだい色の光だまり ----------
+  {
+    const c = document.createElement('canvas');
+    c.width = 16;
+    c.height = 64;
+    const g2 = c.getContext('2d');
+    const grd = g2.createLinearGradient(0, 0, 0, 64);
+    grd.addColorStop(0, 'rgba(255,255,255,1)');
+    grd.addColorStop(0.4, 'rgba(255,255,255,0.45)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g2.fillStyle = grd;
+    g2.fillRect(0, 0, 16, 64);
+    const tex = new THREE.CanvasTexture(c);
+    const pos = [];
+    const uv = [];
+    const col = [];
+    const idx = [];
+    const warm = ['#ffb35c', '#ffc77a', '#ff9e58', '#ffd890'].map((h) => new THREE.Color(h));
+    const quad = (cx, cz, tx, tz, nx, nz, w, d, colr, y0) => {
+      const o = pos.length / 3;
+      for (const [a, b] of [[-0.5, 0], [0.5, 0], [-0.5, 1], [0.5, 1]]) {
+        const x = cx + tx * a * w + nx * b * d;
+        const z = cz + tz * a * w + nz * b * d;
+        pos.push(x, (y0 ?? TOWN.seabedY(x, z)) + 0.06, z);
+        uv.push(a + 0.5, b);
+        col.push(colr.r, colr.g, colr.b);
+      }
+      idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+    };
+    for (const f of TOWN.FRONTAGES) {
+      if (!f.slots) continue;
+      const tx = -f.nz;
+      const tz = f.nx;
+      for (const sl of f.slots) {
+        if (!(sl.name[0] === 'N' || sl.name[0] === 'B') || r() > (sl.name[0] === 'N' ? 0.95 : 0.6)) continue;
+        const mid = sl.s + sl.w / 2;
+        const x = f.x + tx * mid + f.nx * 0.05;
+        const z = f.z + tz * mid + f.nz * 0.05;
+        if (sceneCovers(x, z)) continue;
+        quad(x, z, tx, tz, f.nx, f.nz, sl.w * 0.85, Math.min(3.2, f.across * 0.45), pick(warm).clone().multiplyScalar(sl.name[0] === 'N' ? 0.55 : 0.38));
+      }
+    }
+    // 入れるお店の入口は、ひとまわり大きく
+    for (const F of FACILITIES) {
+      if (!F.entry) continue;
+      const e = F.entry;
+      quad(e.x - e.nx * 0.3, e.z - e.nz * 0.3, -e.nz, e.nx, e.nx, e.nz, e.upright ? 5 : e.size * 2.4, 5, warm[0].clone().multiplyScalar(0.7), null);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeBoundingSphere();
+    const spill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }));
+    spill.renderOrder = 2;
+    spill.name = 'warm-spill';
+    group.add(spill);
+  }
+
+  // ---------- 海の生態系：海の生き物が、深夜の歌舞伎町に住みついている ----------
+  // 群生している場所（colonyAt が高い所）にだけ、エリアの種類・色で集まって育つ。何もない場所も残す。
+  // 通り道・お店の入口・中央広場はふさがない
+  const B = TOWN.BOUNDS;
+  const reefSpots = []; // 海底の群生地（sealife.js が小魚・エビを集める）
+  const ecoOf = (x, z) => ECO[genreOfArea(TOWN.areaAt(x, z)?.id).id] || ECO.odori;
+  const tintOf = (E) => new THREE.Color(pick(E.tint)).lerp(new THREE.Color('#ffffff'), 0.25);
+  const nearEntry = (x, z, R = 5.5) => FACILITIES.some((F) => F.entry && Math.hypot(F.entry.x - x, F.entry.z - z) < R);
+  const okEco = (x, z, wallOk) => freeGround(x, z, wallOk) && !nearEntry(x, z);
+  // 1つ植える：光れるものは、エリアの割合で光る（生物発光）。色はエリアの色
+  const grow = (name, x, y, z, yaw, k, E) => {
+    const glow = CAN_GLOW.test(name) && r() < E.glowP;
+    put(glow ? `${name}#g` : name, x, y, z, yaw, k, k, k, glow ? new THREE.Color(pick(E.glow)) : tintOf(E));
+  };
+  let ecoCount = 0;
+  const ecoMax = mobile ? 2600 : 9000;
+  // (1) 壁ぎわ：ビルの足もとに、海藻・イソギンチャク・貝・サンゴのかたまり
+  for (const f of TOWN.FRONTAGES) {
+    if (!f.slots) continue;
+    const tx = -f.nz;
+    const tz = f.nx;
+    for (const sl of f.slots) {
+      const mx = f.x + tx * (sl.s + sl.w / 2);
+      const mz = f.z + tz * (sl.s + sl.w / 2);
+      const E = ecoOf(mx, mz);
+      const c = colonyAt(mx, mz) * E.density;
+      let n = c > 0.55 ? 1 + Math.round((c - 0.55) * 16 * scale) : r() < 0.06 ? 1 : 0;
+      for (let k = 0; k < n && ecoCount < ecoMax; k++) {
+        const along = sl.s + rand(0.2, Math.max(0.3, sl.w - 0.2));
+        const out = rand(0.12, 0.85) * (k % 3 === 0 ? 1.4 : 1);
+        const x = f.x + tx * along + f.nx * out;
+        const z = f.z + tz * along + f.nz * out;
+        if (!okEco(x, z, true)) continue;
+        grow(pick(E.base), x, groundY(x, z), z, r() * Math.PI * 2, rand(0.6, 1.3), E);
+        ecoCount++;
+      }
+      // (2) 壁のサンゴ：群生地のビルの壁面に、はりつくサンゴ（2.5m より上。看板の少ない高さ）
+      if (c > 0.62 && r() < 0.3 && sl.h > 5) {
+        const along = sl.s + rand(0.6, Math.max(0.7, sl.w - 0.6));
+        const y = rand(2.6, Math.min(sl.h - 1.2, 11));
+        const gl = r() < E.glowP;
+        put(gl ? 'S13_Wall_Coral_Cluster#g' : 'S13_Wall_Coral_Cluster', f.x + tx * along + f.nx * 0.05, y, f.z + tz * along + f.nz * 0.05, Math.atan2(f.nx, f.nz), rand(0.7, 1.2), rand(0.7, 1.2), 1, gl ? new THREE.Color(pick(E.glow)) : tintOf(E));
+        ecoCount++;
+      }
+      // (3) 屋上のサンゴ畑：群生地の低いビルの屋上（V・海の建築以外）
+      if (c > 0.6 && sl.h < 26 && (sl.name[0] === 'B' || sl.name[0] === 'N') && r() < 0.32) {
+        const m = 2 + Math.floor(r() * 5);
+        for (let k = 0; k < m; k++) {
+          const along = sl.s + rand(0.6, Math.max(0.7, sl.w - 0.6));
+          const dep = rand(0.8, Math.max(0.9, sl.d - 0.8));
+          grow(pick(E.reef), f.x + tx * along - f.nx * dep, sl.h, f.z + tz * along - f.nz * dep, r() * Math.PI * 2, rand(0.7, 1.4), E);
+          ecoCount++;
+        }
+      }
+    }
+  }
+  // (4) ビルとビルの間（裏のかたまりの平らな屋上）：群生地なら、サンゴと海藻の畑
+  for (const R of backRects) {
+    const x0 = TOWN.GRID.x0 + R.i0;
+    const x1 = TOWN.GRID.x0 + R.i1 + 1;
+    const z0 = TOWN.GRID.z0 + R.j0;
+    const z1 = TOWN.GRID.z0 + R.j1 + 1;
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    const E = ecoOf(cx, cz);
+    const c = colonyAt(cx, cz) * E.density;
+    if (c < 0.58 || ecoCount >= ecoMax) continue;
+    const area = (x1 - x0) * (z1 - z0);
+    const m = Math.min(14, Math.round(area * (c - 0.5) * 0.25 * scale));
+    for (let k = 0; k < m; k++) grow(pick(r() < 0.6 ? E.reef : E.base), rand(x0 + 0.4, x1 - 0.4), R.h, rand(z0 + 0.4, z1 - 0.4), r() * Math.PI * 2, rand(0.7, 1.5), E);
+    ecoCount += m;
+  }
+  // (5) 電柱と室外機：群生地では、電柱にイソギンチャクがつき、根もとに海藻。室外機の上に貝やイソギンチャク
+  for (const [pname, yOn, kk] of [['T01_Utility_Pole', null, 1], ['L15_Outdoor_AC', 0.62, 0.55], ['P20_AC_Unit', 0.45, 0.5]]) {
+    for (const M of placements.get(pname) || []) {
+      const px = M.elements[12];
+      const pz = M.elements[14];
+      const E = ecoOf(px, pz);
+      const c = colonyAt(px, pz) * E.density;
+      if (c < 0.5 || r() > 0.6) continue;
+      if (yOn == null) {
+        const a = r() * Math.PI * 2;
+        grow(r() < 0.5 ? 'S11_Anemone' : 'S16_Glowing_Anemone', px + Math.cos(a) * 0.22, rand(2.0, 3.6), pz + Math.sin(a) * 0.22, a, rand(0.45, 0.7), E);
+        if (okEco(px + 0.3, pz + 0.3, true)) grow(pick(E.base), px + 0.3, groundY(px, pz), pz + 0.3, r() * 6, rand(0.6, 1.0), E);
+      } else {
+        grow(r() < 0.5 ? 'S17_Scallop_Shell' : 'S11_Anemone', px, M.elements[13] + yOn, pz, r() * 6, kk, E);
+      }
+      ecoCount++;
+    }
+  }
+  // (6) ひらけた海底：群生地にはサンゴ礁・ケルプの森（3〜9個のかたまり）、そうでない所は何も置かない
+  for (let x = B.xMin; x < B.xMax; x += 7) {
+    for (let z = B.zMin; z < B.zMax; z += 7) {
+      if (ecoCount >= ecoMax) break;
+      const jx = x + rand(-2.5, 2.5);
+      const jz = z + rand(-2.5, 2.5);
+      const E = ecoOf(jx, jz);
+      const hillY = TOWN.seabedY(jx, jz);
+      const onHill = hillY > 2.5; // 空き地の丘：大きな岩と、背の高いケルプの森と、光るイソギンチャク
+      const c = colonyAt(jx, jz) * E.density + (onHill ? 0.22 : 0);
+      if (c < 0.72 || TOWN.distAt(jx, jz) < 3.5 || !okEco(jx, jz) || nearEntry(jx, jz, 9)) continue; // ひらけた海底は、岩場のサンゴ礁（下）が中心
+      if (onHill) {
+        const nb = 1 + Math.floor(r() * 3);
+        for (let m = 0; m < nb; m++) {
+          const px = jx + rand(-3, 3);
+          const pz = jz + rand(-3, 3);
+          put('S12_Rock_Cluster', px, TOWN.seabedY(px, pz) - 0.4, pz, r() * Math.PI * 2, rand(2.2, 4.2), rand(2.5, 5), rand(2.2, 4.2), new THREE.Color(pick(['#8fa4b0', '#a8b8b8', '#7f98a8'])));
+        }
+        const nk = 2 + Math.floor(r() * 4);
+        for (let m = 0; m < nk; m++) {
+          const px = jx + rand(-3.5, 3.5);
+          const pz = jz + rand(-3.5, 3.5);
+          const k = rand(1.6, 3.2);
+          put(r() < 0.5 ? 'S20_Long_Seaweed_Cluster' : 'S14_Kelp_Covered_Pole', px, TOWN.seabedY(px, pz), pz, r() * 6, k, k * rand(1.1, 1.6), k, new THREE.Color(pick(['#8fd0a0', '#a8e0a0', '#7fc8b0'])));
+        }
+        ecoCount += nb + nk;
+      }
+      const n = 3 + Math.floor((c - 0.6) * 18 + r() * 3);
+      reefSpots.push({ x: jx, z: jz, y: groundY(jx, jz), r: 3, genre: genreOfArea(TOWN.areaAt(jx, jz)?.id).id });
+      for (let m = 0; m < n; m++) {
+        const px = jx + rand(-2.6, 2.6);
+        const pz = jz + rand(-2.6, 2.6);
+        if (okEco(px, pz)) grow(pick(E.reef), px, groundY(px, pz), pz, r() * Math.PI * 2, rand(0.8, 1.9), E);
+      }
+      ecoCount += n;
+    }
+  }
+  // 壁ぎわの群生地も、小魚・エビの集まる場所に
+  for (const f of TOWN.FRONTAGES) {
+    if (!f.slots?.length || f.across < 4) continue;
+    if (colonyAt(f.x, f.z) * ecoOf(f.x, f.z).density < 0.68 || r() > 0.35) continue;
+    const x = f.x + f.nx * 1.2;
+    const z = f.z + f.nz * 1.2;
+    reefSpots.push({ x, z, y: groundY(x, z), r: 1.8, genre: genreOfArea(TOWN.areaAt(x, z)?.id).id });
+  }
+  // (7) 海底の砂だまり：小石と貝殻（砂が盛り上がった所に、ぱらぱらと）
+  for (let k = 0; k < (mobile ? 700 : 1600); k++) {
+    const x = rand(B.xMin, B.xMax);
+    const z = rand(B.zMin, B.zMax);
+    const sy = TOWN.seabedY(x, z);
+    if (sy < 0.18 || !freeGround(x, z, true) || nearEntry(x, z, 4)) continue;
+    const n = 2 + Math.floor(r() * 4);
+    for (let m = 0; m < n; m++) {
+      const px = x + rand(-1.2, 1.2);
+      const pz = z + rand(-1.2, 1.2);
+      const pebble = r() < 0.6;
+      put(pebble ? 'S12_Rock_Cluster' : r() < 0.5 ? 'S17_Scallop_Shell' : 'S18_Spiral_Seashell', px, TOWN.seabedY(px, pz) - 0.03, pz, r() * Math.PI * 2, pebble ? rand(0.18, 0.35) : rand(0.4, 0.75), pebble ? rand(0.15, 0.3) : rand(0.4, 0.75), pebble ? rand(0.18, 0.35) : rand(0.4, 0.75), new THREE.Color(pebble ? '#b8b0a0' : '#f0e0d0'));
+    }
+  }
+  console.info(`[streetscape] 生態系 ${ecoCount} 個、群生地 ${reefSpots.length} か所`);
+
+  // =============================================================
+  //  夜海不夜城の道路と海底（Yakai_Road_Seabed）：砂地・岩場とサンゴ礁・路面の細部
+  // =============================================================
+  // 海流で運ばれた砂の吹きだまり：海流の向き（東北東）にのびた、ゆるい模様の値が高い所に砂がたまる（四角く並べない）
+  const CUR = { x: 0.82, z: 0.57 };
+  const sandField = (x, z) => {
+    const u = x * CUR.x + z * CUR.z;
+    const v = -x * CUR.z + z * CUR.x;
+    const a = Math.sin(u * 0.016 + Math.sin(v * 0.05) * 1.9) * 0.5 + 0.5;
+    const b = Math.sin(v * 0.043 + u * 0.009 + 1.7) * 0.5 + 0.5;
+    const c = Math.sin(x * 0.21 + z * 0.17) * 0.5 + 0.5;
+    return a * 0.55 + b * 0.35 + c * 0.1;
+  };
+  const SK = mobile ? 0.55 : 1; // スマホは少なめ
+  const flatAt = (x, z, r) => Math.max(TOWN.seabedY(x, z), TOWN.seabedY(x + r, z), TOWN.seabedY(x - r, z), TOWN.seabedY(x, z + r), TOWN.seabedY(x, z - r)) < 0.12;
+  let decalK = 0;
+  const decalY = (x, z) => groundY(x, z) + 0.012 + (decalK++ % 5) * 0.003; // 重なる砂どうしがちらつかないよう、少しずつずらす
+  let nSand = 0;
+  // (1) 壁ぎわの吹きだまり（S04：壁の側が砂、道のほうへだんだん消える）と、交差点の角（S05）
+  for (const f of TOWN.FRONTAGES) {
+    if (!f.slots || !f.slots.length) continue;
+    const tx = -f.nz;
+    const tz = f.nx;
+    const yawIn = Math.atan2(-f.nx, -f.nz); // 部品の +z（砂の側）を壁へ
+    for (let a = -f.len / 2 + 2; a < f.len / 2 - 2; a += rand(4, 7)) {
+      const wx = f.x + tx * a;
+      const wz = f.z + tz * a;
+      const sf = sandField(wx, wz);
+      // 海流を受ける側の壁（流れに向いた壁）ほどたまりやすい
+      const lee = 0.08 * (-(f.nx * CUR.x + f.nz * CUR.z));
+      if (sf + lee < 0.56 || r() > SK) continue;
+      const wd = rand(5, 9.5);
+      const dp = Math.min(rand(2.4, 4.6), f.across * 0.45);
+      const cx = wx + f.nx * (dp * 0.38);
+      const cz = wz + f.nz * (dp * 0.38);
+      if (!freeGround(cx, cz, true) || nearEntry(cx, cz, 3.5) || !flatAt(cx, cz, 2)) continue;
+      put('YS04_sand_fade_edge', cx, decalY(cx, cz), cz, yawIn, wd / 12, 1, dp / 12);
+      nSand++;
+    }
+    for (const e of [-1, 1]) {
+      const cx0 = f.x + tx * e * (f.len / 2);
+      const cz0 = f.z + tz * e * (f.len / 2);
+      if (f.across < 5 || TOWN.heightAt(cx0 + tx * e * 3 - f.nx, cz0 + tz * e * 3 - f.nz) > 0) continue; // 交差点の角だけ
+      if (sandField(cx0, cz0) < 0.5 || r() > 0.55 * SK) continue;
+      const sz = rand(6, 10);
+      const cx = cx0 + tx * e * (sz * 0.35) + f.nx * (sz * 0.35);
+      const cz = cz0 + tz * e * (sz * 0.35) + f.nz * (sz * 0.35);
+      if (!freeGround(cx, cz, true) || nearEntry(cx, cz, 4) || !flatAt(cx, cz, 2)) continue;
+      put('YS05_sand_fade_corner', cx, decalY(cx, cz), cz, yawIn, (e * sz) / 12, 1, sz / 12);
+      nSand++;
+    }
+  }
+  // (2) 砂の島（S06）：路地・広場・建物のすき間・道のまん中にも。砂が深い所は、砂山（S01）で道が少し埋もれる
+  for (let k = 0; k < (mobile ? 500 : 1100); k++) {
+    const x = rand(B.xMin, B.xMax);
+    const z = rand(B.zMin, B.zMax);
+    const sf = sandField(x, z);
+    if (sf < 0.6) continue;
+    const dw = TOWN.distAt(x, z);
+    if (dw < 0.8 || !freeGround(x, z, true) || nearEntry(x, z, 4.5) || !flatAt(x, z, 1.5)) continue;
+    if (TOWN.HUB.ready && Math.hypot(x - TOWN.HUB.x, z - TOWN.HUB.z) < TOWN.HUB.r + 3) continue;
+    const sc = rand(0.24, 0.55) * (sf > 0.75 ? 1.25 : 1);
+    put('YS06_sand_fade_island', x, decalY(x, z), z, r() * Math.PI * 2, sc * rand(0.8, 1.2), 1, sc);
+    nSand++;
+    if (sf > 0.78 && dw > 3.5 && r() < 0.35) {
+      // 道に砂がつもって、アスファルトが少し埋もれている（低い砂山）
+      const k2 = rand(0.22, 0.38);
+      put('YS01_sand', x, -0.5 * 0.5 + 0.14, z, r() * Math.PI * 2, k2, 0.5, k2);
+    }
+  }
+  // (3) 岩場とサンゴ礁：岩を中心に、まわりにサンゴ（種類・大きさ・向き・密度をばらばらに）。少し地面に埋める。
+  //     建物の根元・壁ぎわ・ひらけた海底・街の外まわり。群生地（colonyAt）と、何もない所を作る
+  const ROCKS_S = ['YK01_boulder_field', 'YS02_rocks', 'YK03_basalt_columns'];
+  const ROCKS_L = ['YK02_layered_ledge', 'YK03_basalt_columns', 'YK04_rock_arch', 'YS02_rocks', 'YK01_boulder_field'];
+  // ノウサンゴ（YC05）は形が細かいので少なめに（重くならないように）
+  const CORALS = ['YC01_staghorn', 'YC02_table_coral', 'YC03_sea_fan', 'YC04_tube_sponges', 'YS03_coral_reef', 'YC01_staghorn', 'YC03_sea_fan', 'YC02_table_coral', 'YC04_tube_sponges', 'YC05_brain_coral'];
+  const rockTint = ['#9aa8b0', '#8a9aa2', '#a8aca0', '#7f9098'];
+  const lowest = (x, z, rad) => Math.min(TOWN.seabedY(x, z), TOWN.seabedY(x + rad, z), TOWN.seabedY(x - rad, z), TOWN.seabedY(x, z + rad), TOWN.seabedY(x, z - rad));
+  // 置いてよいか：建物・ほかの岩と重ならない、入口・広場・中央広場をふさがない
+  const reefOk = (x, z, rad, wall = false) => {
+    if (!freeGround(x, z, wall) || nearEntry(x, z, 6) || TOWN.isInPlaza(x, z)) return false;
+    if (TOWN.distAt(x, z) < rad * (wall ? 0.55 : 0.9)) return false;
+    return !hits(boxOf(x, z, 1, 0, rad * 1.6, rad * 1.6), 0.05);
+  };
+  let nRock = 0;
+  let nCoral = 0;
+  const coralAround = (cx, cz, R, n, E, kMin, kMax, wallN = null) => {
+    for (let m = 0; m < n; m++) {
+      const a = r() * Math.PI * 2;
+      const d = R * (0.55 + r() * 0.7);
+      let x = cx + Math.cos(a) * d;
+      let z = cz + Math.sin(a) * d;
+      if (wallN && (x - cx) * wallN.x + (z - cz) * wallN.z < 0) {
+        // 壁の側には置かない（建物にめりこまない）
+        x = cx + (x - cx) - wallN.x * 2 * ((x - cx) * wallN.x + (z - cz) * wallN.z);
+        z = cz + (z - cz) - wallN.z * 2 * ((x - cx) * wallN.x + (z - cz) * wallN.z);
+      }
+      const name = pick(CORALS);
+      const k = rand(kMin, kMax);
+      const rad = (info[name].w * k) / 2;
+      if (!freeGround(x, z, true) || nearEntry(x, z, 5.5) || TOWN.distAt(x, z) < rad * 0.6) continue;
+      grow(name, x, lowest(x, z, rad) - info[name].h * k * rand(0.05, 0.18), z, r() * Math.PI * 2, k, E);
+      nCoral++;
+    }
+  };
+  // (3a) 建物の根元・壁ぎわ：小さな岩と、2〜5このサンゴ
+  for (const f of TOWN.FRONTAGES) {
+    if (!f.slots || !f.slots.length || f.across < 4) continue;
+    const tx = -f.nz;
+    const tz = f.nx;
+    for (const sl of f.slots) {
+      const mx = f.x + tx * (sl.s + sl.w / 2);
+      const mz = f.z + tz * (sl.s + sl.w / 2);
+      const E = ecoOf(mx, mz);
+      const c = colonyAt(mx, mz) * E.density;
+      if (c < 0.6 || r() > 0.45 * SK) continue;
+      const name = pick(ROCKS_S);
+      const k = rand(0.28, 0.48);
+      const dep = info[name].d * k;
+      const along = sl.s + rand(0.8, Math.max(0.9, sl.w - 0.8));
+      const x = f.x + tx * along + f.nx * (dep / 2 + 0.12);
+      const z = f.z + tz * along + f.nz * (dep / 2 + 0.12);
+      if (!reefOk(x, z, (info[name].w * k) / 2, true)) continue;
+      put(name, x, lowest(x, z, 0.8) - info[name].h * k * 0.22, z, Math.atan2(f.nx, f.nz) + rand(-0.4, 0.4), k, k * rand(0.8, 1.2), k, new THREE.Color(pick(rockTint)));
+      occupy(boxOf(x, z, tx, tz, info[name].w * k, dep));
+      nRock++;
+      coralAround(x, z, 1.4, 1 + Math.floor((c - 0.6) * 8 + r() * 2), E, 0.18, 0.42, { x: f.nx, z: f.nz });
+    }
+  }
+  // (3b) ひらけた海底・丘・街の外まわり：大きな岩（岩棚・柱状の岩・アーチ）と、サンゴ礁
+  const bigReef = (x, z, E, size) => {
+    const name = pick(ROCKS_L);
+    const k = size * rand(0.8, 1.2);
+    const rad = (Math.max(info[name].w, info[name].d) * k) / 2;
+    if (!reefOk(x, z, rad)) return false;
+    const yaw = r() * Math.PI * 2;
+    put(name, x, lowest(x, z, rad) - info[name].h * k * rand(0.12, 0.28), z, yaw, k, k * rand(0.85, 1.25), k, new THREE.Color(pick(rockTint)));
+    occupy(boxOf(x, z, Math.cos(yaw), -Math.sin(yaw), info[name].w * k, info[name].d * k));
+    nRock++;
+    // そばに小さな岩をいくつか（大小を組みあわせて）
+    for (let m = 0; m < 1 + Math.floor(r() * 3); m++) {
+      const a = r() * Math.PI * 2;
+      const px = x + Math.cos(a) * rad * rand(1.0, 1.6);
+      const pz = z + Math.sin(a) * rad * rand(1.0, 1.6);
+      const n2 = pick(ROCKS_S);
+      const k2 = k * rand(0.25, 0.5);
+      if (!reefOk(px, pz, (info[n2].w * k2) / 2)) continue;
+      put(n2, px, lowest(px, pz, 1) - info[n2].h * k2 * 0.3, pz, r() * 6, k2, k2, k2, new THREE.Color(pick(rockTint)));
+      nRock++;
+    }
+    coralAround(x, z, rad + 1.2, (mobile ? 2 : 3) + Math.floor(r() * 5), E, 0.35, 0.95);
+    return true;
+  };
+  for (let x = B.xMin; x < B.xMax; x += 11) {
+    for (let z = B.zMin; z < B.zMax; z += 11) {
+      const jx = x + rand(-4, 4);
+      const jz = z + rand(-4, 4);
+      const d = TOWN.distAt(jx, jz);
+      if (d < 7) continue;
+      const E = ecoOf(jx, jz);
+      const c = colonyAt(jx, jz) * E.density + (TOWN.seabedY(jx, jz) > 2.5 ? 0.18 : 0);
+      if (c < 0.62 || r() > SK) continue;
+      if (bigReef(jx, jz, E, d > 16 ? rand(1.1, 1.8) : rand(0.6, 1.0))) reefSpots.push({ x: jx, z: jz, y: groundY(jx, jz), r: 3.5, genre: genreOfArea(TOWN.areaAt(jx, jz)?.id).id });
+    }
+  }
+  // 街の外まわり：地図のふちにそって、岩場の帯（すき間をあけて）
+  for (let a = 0; a < 1; a += mobile ? 0.012 : 0.007) {
+    const per = 2 * (B.xMax - B.xMin + B.zMax - B.zMin);
+    let q = a * per;
+    let x;
+    let z;
+    const W2 = B.xMax - B.xMin;
+    const D2 = B.zMax - B.zMin;
+    if (q < W2) [x, z] = [B.xMin + q, B.zMin + 6];
+    else if ((q -= W2) < D2) [x, z] = [B.xMax - 6, B.zMin + q];
+    else if ((q -= D2) < W2) [x, z] = [B.xMax - q, B.zMax - 6];
+    else [x, z] = [B.xMin + 6, B.zMax - (q - W2)];
+    if (colonyAt(x, z) < 0.45) continue;
+    bigReef(x + rand(-4, 4), z + rand(-4, 4), ecoOf(x, z), rand(1.2, 2.2));
+  }
+  // (4) 路面の細部：マンホール・ひび・補修のあと（広い道のまん中に、道の向きにそろえて）。広場には石だたみの広場の板
+  let nDetail = 0;
+  for (const f of TOWN.FRONTAGES) {
+    if (!f.slots || f.across < 9 || f.len < 14 || !(f.nx > 0.1 || (Math.abs(f.nx) <= 0.1 && f.nz > 0))) continue;
+    const tx = -f.nz;
+    const tz = f.nx;
+    for (let a = -f.len / 2 + 6; a < f.len / 2 - 6; a += rand(18, 30)) {
+      if (r() > SK) continue;
+      const x = f.x + tx * a + f.nx * (f.across / 2);
+      const z = f.z + tz * a + f.nz * (f.across / 2);
+      if (!freeGround(x, z) || !flatAt(x, z, 3)) continue;
+      const k = Math.min(1, (f.across - 5) / 7.2);
+      put(r() < 0.5 ? 'YR01_straight_street_details' : 'YR05_alley_street_details', x, 0.008, z, Math.atan2(tx, tz) + (r() < 0.5 ? Math.PI : 0), k, 1, 1);
+      nDetail++;
+    }
+  }
+  for (const P of TOWN.PLAZAS) {
+    // 広場：石だたみの広場の板（一段高い広場の板と同じ高さに）
+    put('YR06_plaza', P.x, 0.25 - 0.384 * 0.4 + 0.004, P.z, 0, P.size / 12, 0.4, P.size / 12);
+  }
+  console.info(`[streetscape] 砂地 ${nSand}、岩 ${nRock}、サンゴ ${nCoral}、路面の細部 ${nDetail}`);
+
+  // ---------- 大きなゲート：一番街の入口（ENTRANCE）と、路地の入口 ----------
+  {
+    const { x, z } = TOWN.ENTRANCE;
+    let wl = 1;
+    while (wl < 20 && !TOWN.heightAt(x - wl, z)) wl += 0.5;
+    let wr = 1;
+    while (wr < 20 && !TOWN.heightAt(x + wr, z)) wr += 0.5;
+    const w = wl + wr - 1.2;
+    put('T17_Main_Gate', x + (wr - wl) / 2, 0, z, 0, w / info.T17_Main_Gate.w, 1.5, 1.5);
+  }
+  const A = STAGE.embeds.alley;
+  if (A) {
+    const p = A.view.world(0, 11.2); // 路地の口
+    put('T18_Undersea_Street_Gate', p.x, 0, p.z, A.rot, 7.4 / info.T18_Undersea_Street_Gate.w, 1, 1);
+  }
+
+  // ---------- 部品ごとに、まとめて描く ----------
+  const selfLight = (name) => ('BVN'.includes(name[0]) ? 0.3 : name[0] === 'O' ? 0.36 : 0.4); // 背景のビルは少し暗く（入れるお店が目立つように）
+  // 高いビルの窓・ネオンは、壁一面で光りすぎないようひかえめに。ネオン街の店・海の建築も光る面が多いので少しひかえめ
+  // 店の窓・看板は暖かく光る（ネオン街の店はとくに）。高いビルの窓はひかえめに
+  const glowOf = (name) => ({ B: 0.78, V: 0.48, N: 0.9, O: 0.7 })[name[0]] ?? 0.85;
+  let draws = 0;
+  // 遠くの部品は描かない：霧で見えなくなる距離（ビル）・小物はもっと手前で。高いタワー（V）と海の建築は、遠くからも見えるので残す
+  const FAR_BUILD = mobile ? 150 : 190; // 霧（0.011）でほぼ見えなくなる距離
+  const FAR_PROP = mobile ? 60 : 85;
+  const farOf = (name) => (name[0] === 'V' || name[0] === 'O' ? Infinity : name[0] === 'B' || name[0] === 'N' ? FAR_BUILD : FAR_PROP);
+  const culled = []; // { far, pos: Float32Array(x,y,z…), mats: Float32Array(16×n), meshes: InstancedMesh[] }
+  for (const [name, list] of placements) {
+    const base = name.split('#')[0];
+    const bio = name.endsWith('#g');
+    const sway = SWAYS.test(base);
+    const node = nodeOf(base);
+    if (!node) continue;
+    const far = farOf(name);
+    const cl = colors.get(name) || [];
+    const tinted = cl.some((c) => c);
+    const entry = Number.isFinite(far) ? { far, pos: new Float32Array(list.length * 3), mats: new Float32Array(list.length * 16), cols: tinted ? new Float32Array(list.length * 3) : null, meshes: [] } : null;
+    if (entry) {
+      list.forEach((mm, i) => {
+        mm.toArray(entry.mats, i * 16);
+        entry.pos[i * 3] = mm.elements[12];
+        entry.pos[i * 3 + 1] = mm.elements[13];
+        entry.pos[i * 3 + 2] = mm.elements[14];
+        if (entry.cols) (cl[i] || WHITE).toArray(entry.cols, i * 3);
+      });
+      culled.push(entry);
+    }
+    node.updateMatrixWorld(true);
+    const meshes = [];
+    node.traverse((o) => o.isMesh && meshes.push(o));
+    if (SAND_DECALS.has(base)) {
+      // 砂地（だんだん消える砂）：細かい形は使わず、同じ貼り方の板1枚に（軽く）。透明な部分で地面になじむ
+      const src = meshes[0];
+      const im = new THREE.InstancedMesh(decalGeometry(src.geometry), sandDecalMaterial(src.material), list.length);
+      im.name = name;
+      im.renderOrder = 1;
+      list.forEach((mm, i) => im.setMatrixAt(i, mm));
+      im.computeBoundingSphere();
+      if (entry) entry.meshes.push(im);
+      group.add(im);
+      draws++;
+      continue;
+    }
+    for (const mesh of meshes) {
+      // 部品の中の位置（ノードの中で動かしてある分）は、形に焼きこむ
+      const geo = mesh.geometry.clone();
+      geo.applyMatrix4(new THREE.Matrix4().copy(node.matrixWorld).invert().multiply(mesh.matrixWorld));
+      const isSea = base[0] === 'S' || base[0] === 'P' && base.startsWith('P26') || /^Y[SKC]/.test(base);
+      const flags = { sway, bio, caustic: 'BNVO'.includes(base[0]) || /^Y[KS]0/.test(base), neon: isSea, paint: 'BNV'.includes(base[0]) };
+      let mats;
+      const ms = Array.isArray(mesh.material) ? mesh.material : null;
+      if (ms && geo.groups.length && ms.every((m) => !m.map && !m.emissiveMap && !(m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.01) && !m.transparent)) {
+        // 色だけの材質がいくつもある部品（岩・サンゴ・小物）：色を頂点に焼きこんで材質1つに（描く回数を減らす。スマホでも軽く）
+        const n = geo.attributes.position.count;
+        const col = new Float32Array(n * 3);
+        for (const gr of geo.groups) {
+          const c = ms[gr.materialIndex].color || WHITE;
+          for (let q = gr.start; q < gr.start + gr.count; q++) {
+            const v = geo.index ? geo.index.getX(q) : q;
+            col[v * 3] = c.r;
+            col[v * 3 + 1] = c.g;
+            col[v * 3 + 2] = c.b;
+          }
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geo.clearGroups();
+        mats = vertexColorMat(selfLight(name), glowOf(name), flags);
+      } else {
+        mats = ms ? ms.map((m) => toRetro(m, selfLight(name), glowOf(name), flags)) : toRetro(mesh.material, selfLight(name), glowOf(name), flags);
+      }
+      const im = new THREE.InstancedMesh(geo, mats, list.length);
+      im.name = name;
+      list.forEach((mm, i) => im.setMatrixAt(i, mm));
+      if (tinted) list.forEach((mm, i) => im.setColorAt(i, cl[i] || WHITE));
+      im.computeBoundingSphere();
+      if (entry) entry.meshes.push(im);
+      group.add(im);
+      draws++;
+    }
+  }
+  const nShops = [...placements].filter(([n]) => n[0] === 'N').reduce((a, [, l]) => a + l.length, 0);
+  console.info(`[streetscape] ビル ${buildings} 棟（すき間うめ ${filled}、タワー ${skies.length} 本、ネオン街の店 ${nShops} 軒、海の建築 ${marks.map((m) => m.name.slice(0, 3)).join(' ')}）、部品 ${placements.size} 種、描画 ${draws} 回`);
+  // カメラが 8m 動くたびに、近くの部品だけを並べなおす（描く数を減らす）
+  const last = new THREE.Vector3(1e9, 0, 0);
+  const update = (cam) => {
+    if (last.distanceToSquared(cam) < 64) return;
+    last.copy(cam);
+    for (const e of culled) {
+      const R2 = e.far * e.far;
+      const n0 = e.pos.length / 3;
+      let n = 0;
+      const arr0 = e.meshes[0].instanceMatrix.array;
+      for (let i = 0; i < n0; i++) {
+        const dx = e.pos[i * 3] - cam.x;
+        const dy = e.pos[i * 3 + 1] - cam.y;
+        const dz = e.pos[i * 3 + 2] - cam.z;
+        if (dx * dx + dy * dy + dz * dz > R2) continue;
+        arr0.set(e.mats.subarray(i * 16, i * 16 + 16), n * 16);
+        if (e.cols) e.meshes[0].instanceColor.array.set(e.cols.subarray(i * 3, i * 3 + 3), n * 3);
+        n++;
+      }
+      for (const im of e.meshes) {
+        if (im !== e.meshes[0]) {
+          im.instanceMatrix.array.set(arr0.subarray(0, n * 16));
+          if (e.cols) im.instanceColor.array.set(e.meshes[0].instanceColor.array.subarray(0, n * 3));
+        }
+        if (e.cols) im.instanceColor.needsUpdate = true;
+        im.count = n;
+        im.visible = n > 0;
+        im.instanceMatrix.needsUpdate = true;
+        if (n) im.computeBoundingSphere();
+      }
+    }
+  };
+  const tick = (t) => {
+    ecoTime.value = t;
+  };
+  return { group, buildings, placements, gltf, info, marks, update, tick, reefSpots, debug: { occ, boxOf, overlaps, availOf, owner, ownDepth, cellAt } }; // placements・gltf はステッカー（stickers.js）が使う
+}
+
+// =============================================================
+//  ビルの飾り（buildDecor）
+//  ・ネオン管：正面の左右の角を縦に／屋上のふちを横に／階ごとの横じま。生活圏の色（歓楽街はピンク・赤・金、音楽街は青・紫…）
+//  ・屋上：給水タンク・アンテナ（先に赤い灯）・屋上の看板（光る板とネオンのふち）・室外機
+//  形は全部まとめて、80m の区画ごとに2つ（光らない形 / 光る形）にして描く（見えない区画は描かない）
+// =============================================================
+const DECOR = {
+  // corner：角のネオン、band：屋上のふちのネオン、stripe：階ごとの横じま、board：屋上の看板、roof：屋上に何か置く
+  kanraku: { corner: 0.45, band: 0.35, stripe: 0.12, board: 0.35, roof: 0.6, cols: ['#ff3a8a', '#ff2a4a', '#ffc23a', '#ff6ad8'] },
+  ongaku: { corner: 0.5, band: 0.3, stripe: 0.25, board: 0.3, roof: 0.6, cols: ['#3a6aff', '#9b3bff', '#2bd6ff', '#ff2bd6'] },
+  shogyo: { corner: 0.2, band: 0.35, stripe: 0.1, board: 0.25, roof: 0.65, cols: ['#e8fbff', '#7fe0ff', '#9dffb8', '#ffe07a'] },
+  jutaku: { corner: 0.05, band: 0.08, stripe: 0.0, board: 0.05, roof: 0.8, cols: ['#ffd27a', '#ffb060', '#9dffb8'] },
+  odori: { corner: 0.2, band: 0.3, stripe: 0.1, board: 0.3, roof: 0.6, cols: ['#ffb02a', '#3ad0ff', '#ff4a5a', '#ffffff'] },
+};
+// 屋上の看板の文字（生活圏ごと）
+const BOARD_WORDS = {
+  kanraku: ['CLUB 珊瑚', '姫', 'Lounge', '指名', 'No.1', 'CHAMPAGNE', '真珠', '夜光'],
+  ongaku: ['LIVE', 'DJ', 'BASS', '♪', 'B1F', '音波', 'ROCK'],
+  shogyo: ['24h', 'OPEN', 'SALE', '深海マート', '薬', 'ATM', '100円'],
+  jutaku: ['湯', '月極', 'アパート'],
+  odori: ['TAXI', 'HOTEL', '空車', '駐車場', 'P', '深海銀行'],
+};
+// 看板の絵を1枚の大きな絵（256×96 のマス、4列）にまとめる。黒い地に、ネオンの文字
+function boardAtlas() {
+  const list = [];
+  for (const [zone, words] of Object.entries(BOARD_WORDS)) {
+    const cols = DECOR[zone].cols;
+    words.forEach((w, i) => list.push({ zone, word: w, color: cols[i % cols.length] }));
+  }
+  const C = 4;
+  const rows = Math.ceil(list.length / C);
+  const cv = document.createElement('canvas');
+  cv.width = 1024;
+  cv.height = rows * 96;
+  const g = cv.getContext('2d');
+  list.forEach((e, k) => {
+    const x = (k % C) * 256;
+    const y = Math.floor(k / C) * 96;
+    g.fillStyle = '#08080e';
+    g.fillRect(x, y, 256, 96);
+    g.strokeStyle = e.color;
+    g.lineWidth = 3;
+    g.strokeRect(x + 6, y + 6, 244, 84);
+    let size = 64;
+    g.font = `${size}px "DotGothic16", "Hiragino Kaku Gothic ProN", sans-serif`;
+    while (g.measureText(e.word).width > 220 && size > 20) g.font = `${(size -= 4)}px "DotGothic16", "Hiragino Kaku Gothic ProN", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.shadowColor = e.color;
+    g.shadowBlur = 14;
+    g.fillStyle = e.color;
+    g.fillText(e.word, x + 128, y + 50);
+    g.shadowBlur = 0;
+    g.fillStyle = '#ffffff';
+    g.globalAlpha = 0.55;
+    g.fillText(e.word, x + 128, y + 50);
+    g.globalAlpha = 1;
+    e.cell = k;
+  });
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return { tex, list, rows, C };
+}
+function buildDecor(group, fronts, mobile) {
+  const dr = rng(9091);
+  const atlas = boardAtlas();
+  const CELL = 80;
+  const cells = new Map(); // key → { solid: [], glow: [] }
+  const cellOf = (x, z) => {
+    const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+    if (!cells.has(k)) cells.set(k, { solid: [], glow: [], board: [] });
+    return cells.get(k);
+  };
+  const col = new THREE.Color();
+  const tint = (g, c, k = 1) => {
+    const n = g.attributes.position.count;
+    const a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set([c.r * k, c.g * k, c.b * k], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    for (const key of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(key)) g.deleteAttribute(key);
+    return g.index ? g.toNonIndexed() : g;
+  };
+  // 形を置く：local（ビルの正面の向き：x = 正面にそって、y = 上、z = 通りの向き）→ 世界
+  const m4 = new THREE.Matrix4();
+  const place = (list, g, cx, cz, yaw, lx, ly, lz) => {
+    m4.makeRotationY(yaw).setPosition(cx, 0, cz);
+    g.applyMatrix4(new THREE.Matrix4().makeTranslation(lx, ly, lz)).applyMatrix4(m4);
+    list.push(g);
+  };
+  const steel = new THREE.Color('#5a6670');
+  const dark = new THREE.Color('#2a3038');
+  let n = 0;
+  for (const f of fronts) {
+    if (!f.slots || !f.slots.length) continue;
+    const zone = zoneOf(f.area).id;
+    const D = DECOR[zone] || DECOR.odori;
+    const pal = (f.area?.colors?.length ? f.area.colors : D.cols).concat(D.cols);
+    const yaw = Math.atan2(f.nx, f.nz); // ローカルの +z が通りの向き
+    for (const sl of f.slots) {
+      if (!sl.h || sl.h < 3) continue;
+      const w = sl.w;
+      const d = sl.d;
+      const h = sl.h;
+      const cx = sl.cx;
+      const cz = sl.cz;
+      const C = cellOf(cx, cz);
+      const front = d / 2 + 0.06;
+      const neon = () => col.set(pal[Math.floor(dr() * pal.length)]).clone();
+      // 角のネオン（縦）
+      if (dr() < D.corner) {
+        const c = neon();
+        const y0 = 3.2;
+        const len = Math.max(1, h - y0 - 0.3);
+        for (const sx of [-1, 1]) place(C.glow, tint(new THREE.BoxGeometry(0.1, len, 0.1), c, 2.2), cx, cz, yaw, sx * (w / 2 - 0.1), y0 + len / 2, front);
+      }
+      // 屋上のふち（横）
+      if (dr() < D.band) {
+        const c = neon();
+        place(C.glow, tint(new THREE.BoxGeometry(w - 0.2, 0.1, 0.1), c, 2.2), cx, cz, yaw, 0, h - 0.35, front);
+        if (dr() < 0.5) place(C.glow, tint(new THREE.BoxGeometry(w - 0.2, 0.1, 0.1), c, 2.2), cx, cz, yaw, 0, h - 0.75, front);
+      }
+      // 階ごとの横じま
+      if (h > 9 && dr() < D.stripe) {
+        const c = neon();
+        for (let y = 6.5; y < h - 1; y += 3.2) place(C.glow, tint(new THREE.BoxGeometry(w - 0.4, 0.06, 0.08), c, 1.8), cx, cz, yaw, 0, y, front);
+      }
+      // 屋上
+      if (dr() < D.roof) {
+        const k = dr();
+        if (k < D.board && w > 4 && h < 40) {
+          // 屋上の看板：脚と、光る板と、ネオンのふち（通りに向ける）
+          const bw = Math.min(w * 0.8, 7);
+          const bh = 1.6 + dr() * 1.6;
+          const c = neon();
+          const zb = d / 2 - 0.8;
+          for (const sx of [-0.4, 0.4]) place(C.solid, tint(new THREE.BoxGeometry(0.15, 1.2, 0.15), dark), cx, cz, yaw, sx * bw, h + 0.6, zb);
+          place(C.solid, tint(new THREE.BoxGeometry(bw, bh, 0.12), dark), cx, cz, yaw, 0, h + 1.2 + bh / 2, zb - 0.07);
+          // 板：看板の絵の1マスを貼る（生活圏の文字）
+          const words = atlas.list.filter((e) => e.zone === zone);
+          const E = words[Math.floor(dr() * words.length)] || atlas.list[0];
+          const pg = new THREE.PlaneGeometry(bw - 0.3, bh - 0.3);
+          const uv = pg.attributes.uv;
+          const cu = (E.cell % atlas.C) / atlas.C;
+          const rv = Math.floor(E.cell / atlas.C);
+          for (let i = 0; i < uv.count; i++) uv.setXY(i, cu + uv.getX(i) / atlas.C, 1 - (rv + 1 - uv.getY(i)) / atlas.rows);
+          pg.deleteAttribute('normal');
+          place(C.board, pg.toNonIndexed(), cx, cz, yaw, 0, h + 1.2 + bh / 2, zb);
+          c.set(E.color);
+          for (const [gw, gh, gx, gy] of [[bw, 0.08, 0, bh / 2], [bw, 0.08, 0, -bh / 2], [0.08, bh, bw / 2, 0], [0.08, bh, -bw / 2, 0]]) place(C.glow, tint(new THREE.BoxGeometry(gw, gh, 0.08), c, 2.4), cx, cz, yaw, gx, h + 1.2 + bh / 2 + gy, zb + 0.04);
+        } else if (k < 0.55) {
+          // 給水タンク（脚の台の上の円柱）
+          const rr = 0.7 + dr() * 0.5;
+          const lx = (dr() - 0.5) * Math.max(0, w - 3);
+          const lz = (dr() - 0.5) * Math.max(0, d - 3);
+          place(C.solid, tint(new THREE.BoxGeometry(rr * 2, 0.8, rr * 2), dark), cx, cz, yaw, lx, h + 0.4, lz);
+          place(C.solid, tint(new THREE.CylinderGeometry(rr, rr, 1.6 + dr(), 8), steel), cx, cz, yaw, lx, h + 1.7, lz);
+        } else if (k < 0.8) {
+          // アンテナ（先に赤い灯）
+          const ah = 3 + dr() * 5;
+          const lx = (dr() - 0.5) * Math.max(0, w - 2);
+          place(C.solid, tint(new THREE.BoxGeometry(0.12, ah, 0.12), steel), cx, cz, yaw, lx, h + ah / 2, 0);
+          place(C.glow, tint(new THREE.SphereGeometry(0.16, 6, 4), new THREE.Color('#ff3030'), 3), cx, cz, yaw, lx, h + ah + 0.1, 0);
+        } else {
+          // 室外機がいくつか
+          const m = 2 + Math.floor(dr() * 3);
+          for (let i = 0; i < m; i++) place(C.solid, tint(new THREE.BoxGeometry(0.9, 0.7, 0.5), steel), cx, cz, yaw, (dr() - 0.5) * Math.max(0, w - 1.5), h + 0.35, (dr() - 0.5) * Math.max(0, d - 1.5));
+        }
+      }
+      n++;
+    }
+  }
+  const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#1a2028' });
+  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+  const boardMat = new THREE.MeshBasicMaterial({ map: atlas.tex, toneMapped: false, side: THREE.DoubleSide, color: new THREE.Color(1.7, 1.7, 1.7) });
+  let draws = 0;
+  for (const C of cells.values()) {
+    for (const [list, mat] of [[C.solid, solidMat], [C.glow, glowMat], [C.board, boardMat]]) {
+      if (!list.length) continue;
+      const g = mergeGeometries(list.map((x) => (x.index ? x.toNonIndexed() : x)));
+      if (!g) continue;
+      g.computeBoundingSphere();
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.name = 'building-decor';
+      group.add(mesh);
+      draws++;
+    }
+  }
+  console.info(`[streetscape] ビルの飾り ${n} 棟ぶん、${draws} 回で描く`);
+}

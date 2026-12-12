@@ -1,0 +1,108 @@
+{
+ "grid": {
+  "x0": -10,
+  "z0": -9,
+  "w": 80,
+  "h": 44,
+  "cell": 0.25
+ },
+ "bounds": [
+  -9.75,
+  -8.11,
+  9.75,
+  1.7
+ ],
+ "lights": [
+  {
+   "name": "Cafe pendant warm pool",
+   "type": "POINT",
+   "pos": [
+    0.0,
+    2.43,
+    -1.9
+   ],
+   "color": [
+    1.0,
+    0.53,
+    0.43
+   ],
+   "energy": 75.0
+  },
+  {
+   "name": "Cafe pendant warm pool.001",
+   "type": "POINT",
+   "pos": [
+    0.0,
+    2.43,
+    -4.1
+   ],
+   "color": [
+    1.0,
+    0.53,
+    0.43
+   ],
+   "energy": 75.0
+  },
+  {
+   "name": "Cafe pendant warm pool.002",
+   "type": "POINT",
+   "pos": [
+    0.0,
+    2.43,
+    -6.3
+   ],
+   "color": [
+    1.0,
+    0.53,
+    0.43
+   ],
+   "energy": 75.0
+  },
+  {
+   "name": "Interior soft light",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    3.0,
+    -4.0
+   ],
+   "color": [
+    1.0,
+    0.81,
+    0.72
+   ],
+   "energy": 155.0
+  },
+  {
+   "name": "Exterior blue ocean glow",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    6.0,
+    5.0
+   ],
+   "color": [
+    0.14,
+    0.62,
+    0.8
+   ],
+   "energy": 260.0
+  },
+  {
+   "name": "Shop front warm pool",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    2.61,
+    1.4
+   ],
+   "color": [
+    1.0,
+    0.48,
+    0.58
+   ],
+   "energy": 95.0
+  }
+ ],
+ "hinges": []
+}

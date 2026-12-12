@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#050816">
+  <title>夜海不夜城</title>
+  <!-- フォントも three.js もPC内の vendor/ から読む（会場のネットが切れても動く） -->
+  <link rel="preload" href="vendor/fonts/DotGothic16-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/yk-buttons.css">
+  <link rel="stylesheet" href="css/yakai.css">
+  <link rel="stylesheet" href="css/food-picker.css">
+  <link rel="stylesheet" href="css/neon.css"><!-- 図鑑・行き先のネオンUI -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/build/three.module.js",
+      "three/addons/": "./vendor/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <!-- 上：タイトル・時刻・いまいるエリア（左）／発見の点・レーダー・案内中（右） -->
+  <header id="hud-top" class="hud">
+    <div class="brand">
+      <div class="logo">夜海不夜城</div>
+      <div class="obs-line">海洋観測記録　/　<span id="clock">02:37</span></div>
+      <div id="area-chip" class="yk-info-line area-line"><strong><span class="num">01</span> / <span class="name">歓楽街</span></strong><small class="en">ENTERTAINMENT DISTRICT</small></div>
+    </div>
+    <div class="status">
+      <div id="found" class="discovery" title="発見した生き物"><span class="lbl">DISCOVERY</span><span class="dots"></span><span class="ct">0 / 0</span></div>
+      <canvas id="minimap" class="minimap radar" title="マップを開く"></canvas>
+      <div id="nav-chip" class="yk-info-line nav-chip hidden"><strong>案内中　→　<span class="nv-text"></span></strong><small>目的地 / ROUTE　<button id="nav-clear" class="nav-x" title="案内をやめる">×</button></small></div>
+    </div>
+  </header>
+
+  <!-- 左下：探索のボタン（白い細線） -->
+  <nav id="hud-explore" class="hud yk-ui yk-toolbar explore-bar"></nav>
+  <!-- 右下：近づいたときだけ「観察する」「入る」 -->
+  <div id="context" class="hud yk-ui context hidden">
+    <div class="yk-info-line ctx-info"><strong class="ctx-title"></strong><small class="ctx-sub"></small></div>
+    <div class="yk-action-label ctx-label"></div>
+    <div class="yk-actionbar ctx-actions"></div>
+  </div>
+  <p id="hint" class="hint hidden"></p>
+
+  <!-- 観察中のパネル -->
+  <section id="observe" class="hud panel observe hidden" aria-live="polite">
+    <div class="obs-head">
+      <div>
+        <div class="obs-name" id="obs-name">—</div>
+        <div class="obs-sub" id="obs-sub">—</div>
+      </div>
+      <div class="obs-meta">
+        <div class="hearts" id="obs-hearts"></div>
+        <div class="obs-state" id="obs-state"></div>
+      </div>
+    </div>
+    <div class="needs" id="obs-needs"></div>
+    <div class="obs-say hidden" id="obs-say"></div>
+    <div class="food-row yk-ui" id="food-row"></div>
+    <div class="obs-actions">
+      <button id="btn-photo" class="btn">撮影</button>
+      <button id="btn-back" class="btn btn-ghost">もどる</button>
+    </div>
+    <p class="hint small" id="obs-hint"></p>
+  </section>
+
+  <!-- 街の住人の個体情報（近づいて「観察する」） -->
+  <section id="resident" class="hud panel observe resident hidden" aria-live="polite">
+    <div class="obs-head">
+      <div>
+        <div class="obs-name" id="rs-name">—</div>
+        <div class="obs-sub" id="rs-sub">—</div>
+      </div>
+      <div class="obs-meta">
+        <div class="rs-rarity" id="rs-rarity"></div>
+        <div class="hearts" id="rs-hearts"></div>
+      </div>
+    </div>
+    <dl class="rs-facts" id="rs-facts"></dl>
+    <div class="obs-say" id="rs-say"></div>
+    <div class="food-row yk-ui" id="rs-foods"></div>
+    <div class="obs-actions">
+      <button id="rs-back" class="btn btn-ghost">もどる</button>
+    </div>
+    <p class="hint small">エサをあげると、なかよくなる（好物だともっと）</p>
+  </section>
+
+  <!-- 吹き出し・ラベル・トースト -->
+  <div id="bubble" class="bubble hidden"></div>
+  <div id="label" class="label hidden"></div>
+  <div id="toasts" class="toasts"></div>
+  <div id="food-ghost" class="food-ghost hidden"></div>
+  <div id="demo-caption" class="demo-caption hidden"></div>
+  <button id="door-prompt" class="hidden" aria-hidden="true"></button>
+  <div id="fade" class="fade"></div>
+
+  <!-- エサを選ぶパネル（food-picker.js が中に作る）と、投げる場所えらびの案内 -->
+  <div id="food-picker-root" class="food-picker-root"></div>
+  <div id="aim-hint" class="aim-hint hidden" role="status"><span id="aim-text"></span><button type="button" id="aim-cancel" aria-label="投げるのをやめる">×</button></div>
+
+  <!-- 移動パッド（PC・スマホ）：スティックで前後・曲がる、▲▼で上下 -->
+  <div id="movepad" class="movepad yk-ui hidden" aria-label="移動">
+    <div id="joystick" class="joystick" role="application" aria-label="移動スティック：上で前へ、下でうしろへ、左右で曲がる">
+      <span class="jmark n" aria-hidden="true"></span><span class="jmark s" aria-hidden="true"></span><span class="jmark w" aria-hidden="true"></span><span class="jmark e" aria-hidden="true"></span>
+      <div class="knob"></div>
+    </div>
+    <div class="vbtns">
+      <button type="button" class="yk-button yk-quiet vbtn" data-vert="1" aria-label="上へ泳ぐ（押しているあいだ）" aria-pressed="false"><span class="yk-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="yk-text"><span class="yk-label">上へ</span><span class="yk-sub">UP</span></span><kbd class="yk-key">␣</kbd></button>
+      <button type="button" class="yk-button yk-quiet vbtn" data-vert="-1" aria-label="下へ泳ぐ（押しているあいだ）" aria-pressed="false"><span class="yk-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span><span class="yk-text"><span class="yk-label">下へ</span><span class="yk-sub">DOWN</span></span><kbd class="yk-key">⇧</kbd></button>
+    </div>
+    <p class="pad-keys">WASD・矢印キーでも動けます</p>
+  </div>
+
+  <!-- エリアマップ -->
+  <div id="map-modal" class="modal hidden" role="dialog" aria-label="エリアマップ">
+    <div class="modal-box map-box">
+      <div class="modal-head"><h2>AREA MAP</h2><button class="btn btn-icon close" data-close>×</button></div>
+      <div class="map-tools"><button id="map-hub" class="btn">⌂ 中央広場（案内所）へもどる</button><span class="map-note">お店を選ぶと、海底に光る道で案内します（「ワープ」ですぐ行けます）</span></div>
+      <canvas id="map-big" class="map-big" title="行きたいお店をクリックすると道を案内"></canvas>
+      <div id="map-list" class="map-neon"></div><!-- 行き先（ネオンUI。hud.js の openMap） -->
+    </div>
+  </div>
+
+  <!-- 図鑑 -->
+  <div id="zukan-modal" class="modal hidden" role="dialog" aria-label="深夜生物図鑑">
+    <div class="modal-box neon-box">
+      <div id="zukan-neon"></div><!-- 図鑑（ネオンUI。hud.js の openZukan） -->
+    </div>
+  </div>
+
+  <!-- タイトル -->
+  <div id="title" class="title">
+    <div class="title-inner">
+      <p class="pre">深夜生物観測記録</p>
+      <h1>夜海不夜城</h1>
+      <p class="sub">海の底の不夜城に、今夜も生き物が棲んでいる。</p>
+      <button id="btn-start" class="btn btn-big">▶ 潜る</button>
+      <p class="hint" id="title-hint"></p>
+    </div>
+  </div>
+
+  <div id="loading" class="loading">LOADING…</div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

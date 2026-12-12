@@ -1,0 +1,168 @@
+{
+ "grid": {
+  "x0": -8,
+  "z0": -4,
+  "w": 63,
+  "h": 53,
+  "cell": 0.25
+ },
+ "bounds": [
+  -7.5,
+  -3.32,
+  7.5,
+  8.9
+ ],
+ "lights": [
+  {
+   "name": "Warm drafting light",
+   "type": "AREA",
+   "pos": [
+    -1.92,
+    2.1,
+    -1.76
+   ],
+   "color": [
+    1.0,
+    0.69,
+    0.36
+   ],
+   "energy": 100.0
+  },
+  {
+   "name": "Blue night window",
+   "type": "AREA",
+   "pos": [
+    2.48,
+    2.63,
+    -2.81
+   ],
+   "color": [
+    0.18,
+    0.46,
+    1.0
+   ],
+   "energy": 105.0
+  },
+  {
+   "name": "Ceiling weak tungsten",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    3.76,
+    0.5
+   ],
+   "color": [
+    1.0,
+    0.7,
+    0.43
+   ],
+   "energy": 130.0
+  },
+  {
+   "name": "Monitor glow",
+   "type": "AREA",
+   "pos": [
+    0.52,
+    1.5,
+    -1.91
+   ],
+   "color": [
+    0.25,
+    0.68,
+    0.95
+   ],
+   "energy": 27.0
+  },
+  {
+   "name": "Soft camera-side fill",
+   "type": "AREA",
+   "pos": [
+    1.8,
+    2.48,
+    2.2
+   ],
+   "color": [
+    0.53,
+    0.63,
+    0.74
+   ],
+   "energy": 54.0
+  },
+  {
+   "name": "Exterior street cool fill",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    7.0,
+    -5.0
+   ],
+   "color": [
+    0.22,
+    0.48,
+    0.9
+   ],
+   "energy": 170.0
+  },
+  {
+   "name": "Door lamp spill",
+   "type": "AREA",
+   "pos": [
+    -2.22,
+    2.64,
+    3.83
+   ],
+   "color": [
+    1.0,
+    0.61,
+    0.29
+   ],
+   "energy": 40.0
+  },
+  {
+   "name": "Street night fill",
+   "type": "AREA",
+   "pos": [
+    3.4,
+    8.1,
+    8.0
+   ],
+   "color": [
+    0.18,
+    0.38,
+    0.68
+   ],
+   "energy": 300.0
+  },
+  {
+   "name": "Warm studio window spill",
+   "type": "AREA",
+   "pos": [
+    0.52,
+    2.03,
+    3.51
+   ],
+   "color": [
+    1.0,
+    0.64,
+    0.3
+   ],
+   "energy": 60.0
+  },
+  {
+   "name": "Warm apartment entrance bounce",
+   "type": "AREA",
+   "pos": [
+    -3.9,
+    3.1,
+    6.7
+   ],
+   "color": [
+    1.0,
+    0.58,
+    0.27
+   ],
+   "energy": 80.0
+  }
+ ],
+ "hinges": []
+}

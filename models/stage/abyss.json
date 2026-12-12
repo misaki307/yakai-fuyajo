@@ -1,0 +1,503 @@
+{
+ "grid": {
+  "x0": -7,
+  "z0": -14,
+  "w": 57,
+  "h": 93,
+  "cell": 0.25,
+  "floorBase": -0.5
+ },
+ "bounds": [
+  -7.0,
+  -13.83,
+  7.0,
+  9.0
+ ],
+ "lights": [
+  {
+   "name": "Moving laser spot 0",
+   "type": "SPOT",
+   "pos": [
+    -3.0,
+    3.5,
+    -12.95
+   ],
+   "color": [
+    0.01,
+    0.65,
+    1.0
+   ],
+   "energy": 183.2
+  },
+  {
+   "name": "Moving laser spot 1",
+   "type": "SPOT",
+   "pos": [
+    3.0,
+    3.5,
+    -12.95
+   ],
+   "color": [
+    1.0,
+    0.015,
+    0.12
+   ],
+   "energy": 183.2
+  },
+  {
+   "name": "Moving laser spot 2",
+   "type": "SPOT",
+   "pos": [
+    -2.8,
+    3.48,
+    -11.0
+   ],
+   "color": [
+    0.045,
+    0.16,
+    1.0
+   ],
+   "energy": 183.2
+  },
+  {
+   "name": "Hallway red pool",
+   "type": "POINT",
+   "pos": [
+    0.0,
+    2.35,
+    -0.55
+   ],
+   "color": [
+    1.0,
+    0.015,
+    0.14
+   ],
+   "energy": 36.0
+  },
+  {
+   "name": "Hallway red pool.001",
+   "type": "POINT",
+   "pos": [
+    0.0,
+    2.35,
+    -1.55
+   ],
+   "color": [
+    1.0,
+    0.015,
+    0.14
+   ],
+   "energy": 36.0
+  },
+  {
+   "name": "Hallway red pool.002",
+   "type": "POINT",
+   "pos": [
+    0.0,
+    2.35,
+    -2.55
+   ],
+   "color": [
+    1.0,
+    0.015,
+    0.14
+   ],
+   "energy": 36.0
+  },
+  {
+   "name": "Neon wash",
+   "type": "POINT",
+   "pos": [
+    -2.53,
+    2.05,
+    0.8
+   ],
+   "color": [
+    1.0,
+    0.62,
+    0.28
+   ],
+   "energy": 35.0
+  },
+  {
+   "name": "Neon wash.001",
+   "type": "POINT",
+   "pos": [
+    2.53,
+    2.05,
+    0.8
+   ],
+   "color": [
+    1.0,
+    0.62,
+    0.28
+   ],
+   "energy": 35.0
+  },
+  {
+   "name": "Entrance cyan illumination",
+   "type": "POINT",
+   "pos": [
+    0.0,
+    2.65,
+    1.25
+   ],
+   "color": [
+    0.83,
+    0.66,
+    0.42
+   ],
+   "energy": 90.0
+  },
+  {
+   "name": "Street fill",
+   "type": "POINT",
+   "pos": [
+    -2.0,
+    4.0,
+    4.0
+   ],
+   "color": [
+    0.46,
+    0.48,
+    0.6
+   ],
+   "energy": 90.0
+  },
+  {
+   "name": "Side warm lamp",
+   "type": "POINT",
+   "pos": [
+    3.7,
+    2.7,
+    1.6
+   ],
+   "color": [
+    1.0,
+    0.56,
+    0.2
+   ],
+   "energy": 50.0
+  },
+  {
+   "name": "Gold front plaque wash",
+   "type": "POINT",
+   "pos": [
+    -3.42,
+    3.02,
+    0.87
+   ],
+   "color": [
+    1.0,
+    0.66,
+    0.32
+   ],
+   "energy": 35.0
+  },
+  {
+   "name": "Gold front plaque wash.001",
+   "type": "POINT",
+   "pos": [
+    3.42,
+    3.02,
+    0.87
+   ],
+   "color": [
+    1.0,
+    0.66,
+    0.32
+   ],
+   "energy": 35.0
+  },
+  {
+   "name": "Sign uplift",
+   "type": "POINT",
+   "pos": [
+    0.0,
+    4.12,
+    1.32
+   ],
+   "color": [
+    1.0,
+    0.69,
+    0.28
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool",
+   "type": "POINT",
+   "pos": [
+    -2.65,
+    3.21,
+    -6.4
+   ],
+   "color": [
+    0.06,
+    0.4,
+    1.0
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.001",
+   "type": "POINT",
+   "pos": [
+    -0.9,
+    3.21,
+    -6.4
+   ],
+   "color": [
+    0.06,
+    0.4,
+    1.0
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.002",
+   "type": "POINT",
+   "pos": [
+    0.9,
+    3.21,
+    -6.4
+   ],
+   "color": [
+    1.0,
+    0.025,
+    0.14
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.003",
+   "type": "POINT",
+   "pos": [
+    2.65,
+    3.21,
+    -6.4
+   ],
+   "color": [
+    1.0,
+    0.025,
+    0.14
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.004",
+   "type": "POINT",
+   "pos": [
+    -2.65,
+    3.21,
+    -8.8
+   ],
+   "color": [
+    0.06,
+    0.4,
+    1.0
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.005",
+   "type": "POINT",
+   "pos": [
+    -0.9,
+    3.21,
+    -8.8
+   ],
+   "color": [
+    0.06,
+    0.4,
+    1.0
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.006",
+   "type": "POINT",
+   "pos": [
+    0.9,
+    3.21,
+    -8.8
+   ],
+   "color": [
+    1.0,
+    0.025,
+    0.14
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.007",
+   "type": "POINT",
+   "pos": [
+    2.65,
+    3.21,
+    -8.8
+   ],
+   "color": [
+    1.0,
+    0.025,
+    0.14
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.008",
+   "type": "POINT",
+   "pos": [
+    -2.65,
+    3.21,
+    -11.2
+   ],
+   "color": [
+    0.06,
+    0.4,
+    1.0
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.009",
+   "type": "POINT",
+   "pos": [
+    -0.9,
+    3.21,
+    -11.2
+   ],
+   "color": [
+    0.06,
+    0.4,
+    1.0
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.010",
+   "type": "POINT",
+   "pos": [
+    0.9,
+    3.21,
+    -11.2
+   ],
+   "color": [
+    1.0,
+    0.025,
+    0.14
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Club colored pool.011",
+   "type": "POINT",
+   "pos": [
+    2.65,
+    3.21,
+    -11.2
+   ],
+   "color": [
+    1.0,
+    0.025,
+    0.14
+   ],
+   "energy": 95.0
+  },
+  {
+   "name": "Blue diagonal beam",
+   "type": "SPOT",
+   "pos": [
+    2.5,
+    3.61,
+    -11.1
+   ],
+   "color": [
+    0.1,
+    0.61,
+    1.0
+   ],
+   "energy": 520.0
+  },
+  {
+   "name": "Red crossing beam",
+   "type": "SPOT",
+   "pos": [
+    -2.7,
+    3.58,
+    -12.1
+   ],
+   "color": [
+    1.0,
+    0.025,
+    0.08
+   ],
+   "energy": 460.0
+  },
+  {
+   "name": "White stage spot",
+   "type": "SPOT",
+   "pos": [
+    1.75,
+    3.62,
+    -12.9
+   ],
+   "color": [
+    0.76,
+    0.9,
+    1.0
+   ],
+   "energy": 350.0
+  },
+  {
+   "name": "Blue rim behind DJ",
+   "type": "POINT",
+   "pos": [
+    -2.3,
+    2.1,
+    -12.98
+   ],
+   "color": [
+    0.03,
+    0.61,
+    1.0
+   ],
+   "energy": 115.0
+  },
+  {
+   "name": "Pink rim behind DJ",
+   "type": "POINT",
+   "pos": [
+    2.9,
+    2.29,
+    -12.83
+   ],
+   "color": [
+    1.0,
+    0.015,
+    0.15
+   ],
+   "energy": 90.0
+  }
+ ],
+ "hinges": [
+  {
+   "name": "Entry_Hinge_-1",
+   "pos": [
+    -0.98,
+    0.0,
+    -0.12
+   ],
+   "open": 1.606
+  },
+  {
+   "name": "Entry_Hinge_1",
+   "pos": [
+    0.98,
+    0.0,
+    -0.12
+   ],
+   "open": -1.606
+  }
+ ]
+}

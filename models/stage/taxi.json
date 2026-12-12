@@ -1,0 +1,153 @@
+{
+ "grid": {
+  "x0": -23,
+  "z0": -9,
+  "w": 183,
+  "h": 97,
+  "cell": 0.25
+ },
+ "bounds": [
+  -22.5,
+  -8.45,
+  22.5,
+  15.0
+ ],
+ "lights": [
+  {
+   "name": "Restaurant amber doorway",
+   "type": "POINT",
+   "pos": [
+    -2.94,
+    2.82,
+    -1.08
+   ],
+   "color": [
+    1.0,
+    0.68,
+    0.34
+   ],
+   "energy": 48.0
+  },
+  {
+   "name": "Smartphone shop red spill",
+   "type": "POINT",
+   "pos": [
+    5.76,
+    3.66,
+    -0.8
+   ],
+   "color": [
+    1.0,
+    0.13,
+    0.08
+   ],
+   "energy": 110.0
+  },
+  {
+   "name": "Right door interior",
+   "type": "POINT",
+   "pos": [
+    10.2,
+    2.94,
+    -1.05
+   ],
+   "color": [
+    0.65,
+    0.85,
+    1.0
+   ],
+   "energy": 100.0
+  },
+  {
+   "name": "Street lamp pool",
+   "type": "POINT",
+   "pos": [
+    3.23,
+    6.31,
+    0.5
+   ],
+   "color": [
+    0.78,
+    0.84,
+    1.0
+   ],
+   "energy": 70.0
+  },
+  {
+   "name": "Street lamp pool.001",
+   "type": "POINT",
+   "pos": [
+    3.9,
+    6.88,
+    0.5
+   ],
+   "color": [
+    0.78,
+    0.84,
+    1.0
+   ],
+   "energy": 70.0
+  },
+  {
+   "name": "Street lamp pool.002",
+   "type": "POINT",
+   "pos": [
+    4.54,
+    6.33,
+    0.5
+   ],
+   "color": [
+    0.78,
+    0.84,
+    1.0
+   ],
+   "energy": 70.0
+  },
+  {
+   "name": "Ambient street reflection",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    8.0,
+    8.0
+   ],
+   "color": [
+    0.72,
+    0.83,
+    1.0
+   ],
+   "energy": 520.0
+  },
+  {
+   "name": "Water surface turquoise illumination",
+   "type": "AREA",
+   "pos": [
+    -7.0,
+    13.0,
+    3.0
+   ],
+   "color": [
+    0.16,
+    0.75,
+    0.88
+   ],
+   "energy": 1250.0
+  },
+  {
+   "name": "Deep ocean reflected light",
+   "type": "AREA",
+   "pos": [
+    7.0,
+    7.0,
+    5.0
+   ],
+   "color": [
+    0.08,
+    0.44,
+    0.72
+   ],
+   "energy": 650.0
+  }
+ ],
+ "hinges": []
+}

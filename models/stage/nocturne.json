@@ -1,0 +1,333 @@
+{
+ "grid": {
+  "x0": -5,
+  "z0": -5,
+  "w": 41,
+  "h": 68,
+  "cell": 0.25
+ },
+ "bounds": [
+  -5.0,
+  -4.03,
+  5.0,
+  11.75
+ ],
+ "lights": [
+  {
+   "name": "Warm shelf wash",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    1.88,
+    -3.08
+   ],
+   "color": [
+    1.0,
+    0.54,
+    0.22
+   ],
+   "energy": 48.0
+  },
+  {
+   "name": "Warm shelf wash.001",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    2.64,
+    -3.08
+   ],
+   "color": [
+    1.0,
+    0.54,
+    0.22
+   ],
+   "energy": 48.0
+  },
+  {
+   "name": "Warm shelf wash.002",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    3.5,
+    -3.08
+   ],
+   "color": [
+    1.0,
+    0.54,
+    0.22
+   ],
+   "energy": 48.0
+  },
+  {
+   "name": "Table lamp glow",
+   "type": "AREA",
+   "pos": [
+    -2.7,
+    1.74,
+    -0.53
+   ],
+   "color": [
+    1.0,
+    0.56,
+    0.18
+   ],
+   "energy": 18.0
+  },
+  {
+   "name": "Table lamp glow.001",
+   "type": "AREA",
+   "pos": [
+    -0.86,
+    1.74,
+    -0.53
+   ],
+   "color": [
+    1.0,
+    0.56,
+    0.18
+   ],
+   "energy": 18.0
+  },
+  {
+   "name": "Table lamp glow.002",
+   "type": "AREA",
+   "pos": [
+    1.15,
+    1.74,
+    -0.53
+   ],
+   "color": [
+    1.0,
+    0.56,
+    0.18
+   ],
+   "energy": 18.0
+  },
+  {
+   "name": "Table lamp glow.003",
+   "type": "AREA",
+   "pos": [
+    3.0,
+    1.74,
+    -0.53
+   ],
+   "color": [
+    1.0,
+    0.56,
+    0.18
+   ],
+   "energy": 18.0
+  },
+  {
+   "name": "Entrance golden wash",
+   "type": "AREA",
+   "pos": [
+    -1.8,
+    2.35,
+    4.78
+   ],
+   "color": [
+    1.0,
+    0.55,
+    0.2
+   ],
+   "energy": 20.0
+  },
+  {
+   "name": "Entrance golden wash.001",
+   "type": "AREA",
+   "pos": [
+    1.8,
+    2.35,
+    4.78
+   ],
+   "color": [
+    1.0,
+    0.55,
+    0.2
+   ],
+   "energy": 20.0
+  },
+  {
+   "name": "Ceiling downlight",
+   "type": "SPOT",
+   "pos": [
+    -3.3,
+    3.8,
+    1.7
+   ],
+   "color": [
+    1.0,
+    0.65,
+    0.3
+   ],
+   "energy": 102.0
+  },
+  {
+   "name": "Ceiling downlight.001",
+   "type": "SPOT",
+   "pos": [
+    -3.3,
+    3.8,
+    -1.5
+   ],
+   "color": [
+    1.0,
+    0.65,
+    0.3
+   ],
+   "energy": 102.0
+  },
+  {
+   "name": "Ceiling downlight.002",
+   "type": "SPOT",
+   "pos": [
+    -1.1,
+    3.8,
+    1.7
+   ],
+   "color": [
+    1.0,
+    0.65,
+    0.3
+   ],
+   "energy": 102.0
+  },
+  {
+   "name": "Ceiling downlight.003",
+   "type": "SPOT",
+   "pos": [
+    -1.1,
+    3.8,
+    -1.5
+   ],
+   "color": [
+    1.0,
+    0.65,
+    0.3
+   ],
+   "energy": 102.0
+  },
+  {
+   "name": "Ceiling downlight.004",
+   "type": "SPOT",
+   "pos": [
+    1.1,
+    3.8,
+    1.7
+   ],
+   "color": [
+    1.0,
+    0.65,
+    0.3
+   ],
+   "energy": 102.0
+  },
+  {
+   "name": "Ceiling downlight.005",
+   "type": "SPOT",
+   "pos": [
+    1.1,
+    3.8,
+    -1.5
+   ],
+   "color": [
+    1.0,
+    0.65,
+    0.3
+   ],
+   "energy": 102.0
+  },
+  {
+   "name": "Ceiling downlight.006",
+   "type": "SPOT",
+   "pos": [
+    3.3,
+    3.8,
+    1.7
+   ],
+   "color": [
+    1.0,
+    0.65,
+    0.3
+   ],
+   "energy": 102.0
+  },
+  {
+   "name": "Ceiling downlight.007",
+   "type": "SPOT",
+   "pos": [
+    3.3,
+    3.8,
+    -1.5
+   ],
+   "color": [
+    1.0,
+    0.65,
+    0.3
+   ],
+   "energy": 102.0
+  },
+  {
+   "name": "Soft warm front fill",
+   "type": "AREA",
+   "pos": [
+    1.5,
+    2.85,
+    2.8
+   ],
+   "color": [
+    1.0,
+    0.72,
+    0.47
+   ],
+   "energy": 105.0
+  },
+  {
+   "name": "Counter reflection light",
+   "type": "AREA",
+   "pos": [
+    -2.0,
+    3.55,
+    -1.3
+   ],
+   "color": [
+    1.0,
+    0.64,
+    0.26
+   ],
+   "energy": 65.0
+  },
+  {
+   "name": "Shelf ambience",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    3.31,
+    -2.15
+   ],
+   "color": [
+    1.0,
+    0.72,
+    0.37
+   ],
+   "energy": 82.0
+  },
+  {
+   "name": "Street ambience",
+   "type": "AREA",
+   "pos": [
+    0.0,
+    3.1,
+    6.0
+   ],
+   "color": [
+    0.17,
+    0.31,
+    0.47
+   ],
+   "energy": 65.0
+  }
+ ],
+ "hinges": []
+}

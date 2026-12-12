@@ -1,0 +1,108 @@
+{
+ "grid": {
+  "x0": -9,
+  "z0": -75,
+  "w": 68,
+  "h": 601,
+  "cell": 0.25
+ },
+ "bounds": [
+  -8.01,
+  -75.0,
+  7.57,
+  75.0
+ ],
+ "lights": [
+  {
+   "name": "Highway pool of light",
+   "type": "SPOT",
+   "pos": [
+    -5.05,
+    5.39,
+    30.0
+   ],
+   "color": [
+    0.66,
+    0.8,
+    1.0
+   ],
+   "energy": 320.0
+  },
+  {
+   "name": "Highway pool of light.001",
+   "type": "SPOT",
+   "pos": [
+    5.05,
+    5.39,
+    18.0
+   ],
+   "color": [
+    0.66,
+    0.8,
+    1.0
+   ],
+   "energy": 320.0
+  },
+  {
+   "name": "Highway pool of light.002",
+   "type": "SPOT",
+   "pos": [
+    -5.05,
+    5.39,
+    6.0
+   ],
+   "color": [
+    0.66,
+    0.8,
+    1.0
+   ],
+   "energy": 320.0
+  },
+  {
+   "name": "Highway pool of light.003",
+   "type": "SPOT",
+   "pos": [
+    5.05,
+    5.39,
+    -6.0
+   ],
+   "color": [
+    0.66,
+    0.8,
+    1.0
+   ],
+   "energy": 320.0
+  },
+  {
+   "name": "Highway pool of light.004",
+   "type": "SPOT",
+   "pos": [
+    -5.05,
+    5.39,
+    -18.0
+   ],
+   "color": [
+    0.66,
+    0.8,
+    1.0
+   ],
+   "energy": 320.0
+  },
+  {
+   "name": "Highway pool of light.005",
+   "type": "SPOT",
+   "pos": [
+    5.05,
+    5.39,
+    -30.0
+   ],
+   "color": [
+    0.66,
+    0.8,
+    1.0
+   ],
+   "energy": 320.0
+  }
+ ],
+ "hinges": []
+}

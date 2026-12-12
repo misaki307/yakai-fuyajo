@@ -1,0 +1,418 @@
+[
+  {
+    "id": "sign_00",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.4994285714285713,
+    "texture": "sign_00.png",
+    "emissive": false
+  },
+  {
+    "id": "sign_01",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.4994285714285713,
+    "texture": "sign_01.png",
+    "emissive": false
+  },
+  {
+    "id": "sign_02",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.4994285714285713,
+    "texture": "sign_02.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_03",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.503724928366762,
+    "texture": "sign_03.png",
+    "emissive": false
+  },
+  {
+    "id": "sign_04",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5111428571428571,
+    "texture": "sign_04.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_05",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5111428571428571,
+    "texture": "sign_05.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_06",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5111428571428571,
+    "texture": "sign_06.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_07",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5154727793696274,
+    "texture": "sign_07.png",
+    "emissive": false
+  },
+  {
+    "id": "sign_08",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5111428571428571,
+    "texture": "sign_08.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_09",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5111428571428571,
+    "texture": "sign_09.png",
+    "emissive": false
+  },
+  {
+    "id": "sign_10",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5111428571428571,
+    "texture": "sign_10.png",
+    "emissive": false
+  },
+  {
+    "id": "sign_11",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5154727793696274,
+    "texture": "sign_11.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_12",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5052857142857141,
+    "texture": "sign_12.png",
+    "emissive": false
+  },
+  {
+    "id": "sign_13",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5052857142857141,
+    "texture": "sign_13.png",
+    "emissive": false
+  },
+  {
+    "id": "sign_14",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5052857142857141,
+    "texture": "sign_14.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_15",
+    "kind": "horizontal_sign",
+    "width": 2.05,
+    "height": 1.5095988538681946,
+    "texture": "sign_15.png",
+    "emissive": true
+  },
+  {
+    "id": "sticker_00",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.2910610932475884,
+    "texture": "sticker_00.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_01",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.33650557620817845,
+    "texture": "sticker_01.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_02",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.29283387622149837,
+    "texture": "sticker_02.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_03",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.2863057324840764,
+    "texture": "sticker_03.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_04",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.28253164556962024,
+    "texture": "sticker_04.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_05",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.28592233009708734,
+    "texture": "sticker_05.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_06",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.2793949044585987,
+    "texture": "sticker_06.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_07",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.24012698412698413,
+    "texture": "sticker_07.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_08",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.3203333333333333,
+    "texture": "sticker_08.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_09",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.2743092105263158,
+    "texture": "sticker_09.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_10",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.27399999999999997,
+    "texture": "sticker_10.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_11",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.28163398692810454,
+    "texture": "sticker_11.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_12",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.2758899676375405,
+    "texture": "sticker_12.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_13",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.30293159609120524,
+    "texture": "sticker_13.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_14",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.29222929936305736,
+    "texture": "sticker_14.png",
+    "emissive": false
+  },
+  {
+    "id": "sticker_15",
+    "kind": "sticker",
+    "width": 0.31,
+    "height": 0.2961783439490446,
+    "texture": "sticker_15.png",
+    "emissive": false
+  },
+  {
+    "id": "sign_vertical_00",
+    "kind": "vertical_sign",
+    "width": 0.6,
+    "height": 2.0,
+    "texture": "sign_vertical_00.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_vertical_01",
+    "kind": "vertical_sign",
+    "width": 0.6,
+    "height": 2.0,
+    "texture": "sign_vertical_01.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_vertical_02",
+    "kind": "vertical_sign",
+    "width": 0.6,
+    "height": 2.0,
+    "texture": "sign_vertical_02.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_vertical_03",
+    "kind": "vertical_sign",
+    "width": 0.6,
+    "height": 2.0,
+    "texture": "sign_vertical_03.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_vertical_04",
+    "kind": "vertical_sign",
+    "width": 0.6,
+    "height": 2.0,
+    "texture": "sign_vertical_04.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_vertical_05",
+    "kind": "vertical_sign",
+    "width": 0.6,
+    "height": 2.0,
+    "texture": "sign_vertical_05.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_vertical_06",
+    "kind": "vertical_sign",
+    "width": 0.6,
+    "height": 2.0,
+    "texture": "sign_vertical_06.png",
+    "emissive": true
+  },
+  {
+    "id": "sign_vertical_07",
+    "kind": "vertical_sign",
+    "width": 0.6,
+    "height": 2.0,
+    "texture": "sign_vertical_07.png",
+    "emissive": true
+  },
+  {
+    "id": "stickerbomb_00",
+    "kind": "cluster",
+    "width": 0.7,
+    "height": 1.05,
+    "texture": "stickerbomb_00.png",
+    "emissive": false
+  },
+  {
+    "id": "stickerbomb_01",
+    "kind": "cluster",
+    "width": 0.7,
+    "height": 1.05,
+    "texture": "stickerbomb_01.png",
+    "emissive": false
+  },
+  {
+    "id": "stickerbomb_02",
+    "kind": "cluster",
+    "width": 0.7,
+    "height": 1.05,
+    "texture": "stickerbomb_02.png",
+    "emissive": false
+  },
+  {
+    "id": "stickerbomb_03",
+    "kind": "cluster",
+    "width": 0.7,
+    "height": 1.05,
+    "texture": "stickerbomb_03.png",
+    "emissive": false
+  },
+  {
+    "id": "stickerbomb_04",
+    "kind": "cluster",
+    "width": 0.7,
+    "height": 1.05,
+    "texture": "stickerbomb_04.png",
+    "emissive": false
+  },
+  {
+    "id": "stickerbomb_05",
+    "kind": "cluster",
+    "width": 0.7,
+    "height": 1.05,
+    "texture": "stickerbomb_05.png",
+    "emissive": false
+  },
+  {
+    "id": "stickerbomb_06",
+    "kind": "cluster",
+    "width": 0.7,
+    "height": 1.05,
+    "texture": "stickerbomb_06.png",
+    "emissive": false
+  },
+  {
+    "id": "stickerbomb_07",
+    "kind": "cluster",
+    "width": 0.7,
+    "height": 1.05,
+    "texture": "stickerbomb_07.png",
+    "emissive": false
+  },
+  {
+    "id": "graffiti_00",
+    "kind": "graffiti",
+    "width": 1.5,
+    "height": 1.4083601286173633,
+    "texture": "graffiti_00.png",
+    "emissive": false
+  },
+  {
+    "id": "graffiti_01",
+    "kind": "graffiti",
+    "width": 1.5,
+    "height": 1.383495145631068,
+    "texture": "graffiti_01.png",
+    "emissive": false
+  },
+  {
+    "id": "graffiti_02",
+    "kind": "graffiti",
+    "width": 1.5,
+    "height": 1.4657980456026058,
+    "texture": "graffiti_02.png",
+    "emissive": false
+  },
+  {
+    "id": "graffiti_03",
+    "kind": "graffiti",
+    "width": 1.5,
+    "height": 1.414012738853503,
+    "texture": "graffiti_03.png",
+    "emissive": false
+  }
+]
