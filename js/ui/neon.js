@@ -53,7 +53,7 @@ function mount(container, options) {
       return map ? '<article class="ynu-place-tile">'+card+warpButton(item)+'</article>' : card;
     }).join('');
     root.innerHTML = `
-      <header class="ynu-header"><div class="ynu-brand"><i aria-hidden="true"></i>夜海不夜城</div>
+      <header class="ynu-header"><div class="ynu-brand"><i aria-hidden="true"></i><img class="ynu-logo" src="assets/logo.svg" alt="夜海不夜城"></div>
         <nav class="ynu-nav" aria-label="画面切り替え">
           <button type="button" data-view="dex" aria-pressed="${!map}">図鑑</button>
           <button type="button" data-view="map" aria-pressed="${map}">行き先</button>
