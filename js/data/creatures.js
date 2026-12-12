@@ -219,7 +219,7 @@ const SPECIES = [
       sleepy: ['アフター行けない……'],
     },
     // たまり場ですること（act。場所は js/world/stage.js の SPOTS）：dj / guard / orbit / sway / sweep / drunk / taxi / rock / sing / loiter / smoke / serve / stream / hop / guitar / cruise / study。chance = ひと休みのたびに広場へ行く確率
-    hangout: { act: 'orbit', chance: 0.5, time: [25, 50], label: 'シャンパンタワーを回っている' },
+    hangout: { act: 'orbit', chance: 0.85, time: [40, 80], label: 'シャンパンタワーを回っている' },
     notes: { fed_like: 'シャンパンを出されると体の色が変わる。', hangout: 'シャンパンタワーのまわりを泳ぎ、ときどき止まってポーズを決める。' },
     model: 'models/cuttlefish.glb',
     yaw: 0, // GLBの正面がずれていたらここで回す（ラジアン。Math.PI/2 = 90°）
@@ -417,8 +417,8 @@ const SPECIES = [
     id: 'bartender_ashika',
     name: 'バーテンダーアシカ',
     base: 'アシカ',
-    human: 'ホストクラブのバーテンダー',
-    area: 'host',
+    human: 'バーのバーテンダー',
+    area: 'roji', // 路地裏の BAR Nocturne のマスター（2026-12-12 ホストクラブから移った）
     body: 'shark',
     habitat: 'floor',
     size: 2.2, // 本物：アシカ 2〜2.5m → ゲーム 2.2m（1m 以上は本物の大きさ、小さい子は √ でちぢめる）
@@ -428,18 +428,18 @@ const SPECIES = [
     likes: ['tequila', 'nuts'], // 先頭が大好物（food-data.js の好物）
     dislikes: ['burger'],
     petTolerance: 8,
-    personality: 'トレイを鼻先でも持てる元ショー出身。シャンパンコールでは誰より大きく手を叩く。',
+    personality: 'BAR Nocturne のマスター。グラスを鼻先にのせて運べる元ショー出身。常連の好みは全部おぼえている。',
     lines: {
-      greet: ['いらっしゃいませ。お飲み物は？', 'ご指名はお決まりですか？'],
-      talk: ['トレイ、落としたことないんですよ。', '昔は水族館でショーに出てました。', 'シャンパン入りまーす！'],
+      greet: ['いらっしゃいませ。お飲み物は？', 'いつもので？'],
+      talk: ['グラス、落としたことないんですよ。', '昔は水族館でショーに出てました。', '今夜は静かな曲にしましょうか。'],
       fed_like: ['お客様から？　光栄です。'],
-      fed_dislike: ['フロアは揚げ物NGで……'],
+      fed_dislike: ['カウンターは揚げ物NGで……'],
       pet: ['オウッ。……失礼しました。'],
-      angry: ['トレイがこぼれます！'],
+      angry: ['グラスがこぼれます！'],
       sleepy: ['ラストオーダーです……'],
     },
-    hangout: { act: 'serve', chance: 0.6, time: [35, 70], label: 'ステージとテーブルを回って給仕している' },
-    notes: { hangout: 'トレイを持ってシャンパンタワーの前とテーブルを回り、止まるたびに会釈する。' },
+    hangout: { act: 'serve', spot: 'bartend', chance: 1, time: [90, 160], label: 'バー Nocturne のカウンターの中にいる' },
+    notes: { hangout: 'カウンターの中を右へ左へ行き来して、止まるたびに客へ会釈する。' },
     model: 'models/sealion.glb',
     yaw: 0,
     clips: {},
@@ -670,7 +670,7 @@ const INDIVIDUALS = [
     desc: '金色の縞。ほかのコウイカよりひとまわり大きい（ナンバーワン）。',
     personality: '店のナンバーワン。タワーの上のほうをゆっくり回って、下の後輩を見張っている。',
     lines: { greet: ['ようこそ、NOIRへ。'], talk: ['ナンバーワンは、泳ぐ高さも違うんだ。', '金の縞は、努力の証。'] },
-    hangout: { act: 'orbit', spot: 'orbit_b', chance: 0.6, time: [25, 50], label: 'タワーの上を回っている' },
+    hangout: { act: 'orbit', spot: 'orbit_b', chance: 0.85, time: [40, 80], label: 'タワーの上を回っている' },
   },
   {
     id: 'yopparai_tako_chibi',

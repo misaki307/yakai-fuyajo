@@ -161,6 +161,15 @@ export const SPOTS = {
   // --- スナック花月 ---
   smoke: { where: 'snack', x: -2.45, y: 1.3, z: -0.6, yaw: Math.PI / 2 }, // カウンターの中（ママの定位置）
   barseat: { where: 'nocturne', x: 0.6, y: 0.95, z: 0.9, yaw: Math.PI }, // バー Nocturne のカウンター席
+  bartend: {
+    where: 'nocturne',
+    lift: 0.7,
+    lean: -0.45,
+    points: [
+      { x: -1.5, z: -1.9, yaw: Math.PI },
+      { x: 1.4, z: -1.9, yaw: Math.PI },
+    ],
+  }, // バー Nocturne のカウンターの中（アシカのマスター。左右を行き来して、止まると客席を向く）
   sing: { where: 'karaoke', x: 0, y: 0.5, z: -16.6, yaw: 0 }, // カラオケの個室の奥、画面の前
   // --- CLUB ROUGE（歩いて入れる店） ---
   sway: { where: 'rouge', x: -0.75, z: 0.95, yaw: 0.2 }, // 手前の左の席の横で客を待つ

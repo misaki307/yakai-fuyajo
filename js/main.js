@@ -26,6 +26,8 @@ import { buildPatrons } from './world/patrons.js';
 import { buildWildlife } from './world/wildlife.js';
 import { BUDDY, updateBuddy } from './game/buddy.js';
 import { Gamepad, PadFocus } from './game/gamepad.js'; // ゲームコントローラー
+import { buildMissions } from './game/missions.js'; // ミッション（左上の札）
+import { genreOfArea } from './world/landmarks.js';
 import { buildSeaLife, foodPull } from './world/sealife.js';
 import { loadGLTF } from './world/glbCache.js';
 import './ui/food-picker.js'; // エサを選ぶパネル（Yakai_Food_UI。window.YakaiFoodPicker）
@@ -298,6 +300,27 @@ const hud = new Hud(
 );
 hud.setFound(save.discoveredCount, CREATURES.length);
 hud.setClock(hour);
+// ミッション（左上の札）：見つける・一緒に泳ぐ・エサ・散歩。達成すると次が出る（js/game/missions.js）
+const missions = buildMissions({
+  el: document.getElementById('missions'),
+  save,
+  creatures,
+  facilities: FACILITIES,
+  stage: STAGE,
+  hud,
+  ambience,
+  routeToFacility: (id) => routeTo(id),
+  facilityOf: (c) => FACILITIES.find((f) => creaturesIn(f).includes(c)) || FACILITIES.find((f) => f.area?.id === c.data.area) || null,
+});
+// その施設の中にいるか（散歩のミッション）。店の中だけの店は、その店に入っているか
+function inFacility(f, p) {
+  if (!f) return false;
+  if (f.go.kind === 'door') return STAGE.active === f.go.loc;
+  if (STAGE.active !== 'outdoor') return false;
+  if (f.go.kind === 'plaza') return Math.hypot(p.x - f.x, p.z - f.z) < 22;
+  const E = STAGE.embeds[f.id];
+  return !!E && E.view.contains(p.x, p.z, 0);
+}
 hud.setExploreVisible(false); // タイトル中は隠す
 hud.loaded();
 hud.setSound(ambience.on);
@@ -592,6 +615,7 @@ function gamepadFrame(dt) {
   else if (P('y')) hud.openZukan(CREATURES, save);
   else if (P('plus')) openAreaMap();
   else if (P('minus')) dropFood(lastFood);
+  else if (P('rs')) missions.guide(0); // 右スティック押しこみ：ミッション（いちばん上）へ案内
 }
 function padTitleHint() {
   const el = document.getElementById('title-hint');
@@ -617,6 +641,7 @@ function enterObserve(c) {
     hud.setFound(save.discoveredCount, CREATURES.length);
     c.emote('bang');
   }
+  missions.event('observe', c); // 見つける・観察のミッション
   if (!c.isAwake(hour)) {
     noteFor(c, 'sleep');
     c.say('sleepy');
@@ -648,6 +673,8 @@ function onEvent(c, type, payload) {
     if (c === observed || (!observed && c.group.visible && c.group.position.distanceTo(camera.position) < 7)) hud.say(c, payload);
   } else if (type === 'note') {
     noteFor(c, payload);
+  } else if (type === 'ate') {
+    if (!demo) missions.event('ate', c); // エサを食べた（ミッション）
   } else if (type === 'affinity') {
     if (!demo) save.setAffinity(c.data.id, payload);
   } else if (type === 'notice') {
@@ -1368,6 +1395,7 @@ function frame(now) {
   diver.group.visible = !rig.tooClose || rig.mode === 'observe';
   const me = diver.group.position; // 自分のいる場所（生き物・魚が気にするのはダイバー）
   updateBuddy(me, camDir, dt, started && !demo); // エサを食べてなついた子が、ダイバーのとなりを泳ぐ（buddy.js）
+  missions.update(dt, { active: started && !demo, me, inFacility, genreName: currentArea ? genreOfArea(currentArea.id).name : '' });
 
   const world = { hour, cameraPos: me, viewPos: camera.position, creatures };
   scene.fog.density += (stage.active.fog - scene.fog.density) * (1 - Math.exp(-dt * 2));
@@ -1494,4 +1522,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // 開発中に触れるように（ブラウザのコンソールから）
-window.YAKAI = { encounters, encounter: (k) => encounters.trigger(k, diver.group.position, camDir), foods, dropFood, jellyfish, sealife, wayfind, ambience, routeTo, goHub, renderer, pipe, hud, signboards, stickers, townsfolk, scene, camera, creatures, rig, diver, landmarks, FACILITIES, goFacility, save, areaById, startDemo, enterObserve, stage, STAGE, goArea, moveTo, city, fish, deep, streetscape, seabed, penguins, patrons, wildlife, BUDDY };
+window.YAKAI = { encounters, encounter: (k) => encounters.trigger(k, diver.group.position, camDir), foods, dropFood, jellyfish, sealife, wayfind, ambience, routeTo, goHub, renderer, pipe, hud, signboards, stickers, townsfolk, scene, camera, creatures, rig, diver, landmarks, FACILITIES, goFacility, save, areaById, startDemo, enterObserve, stage, STAGE, goArea, moveTo, city, fish, deep, streetscape, seabed, penguins, patrons, wildlife, BUDDY, missions };

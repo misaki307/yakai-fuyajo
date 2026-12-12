@@ -751,6 +751,9 @@ export class Creature {
             this.actStep++;
           }
         }
+        // カウンターの中（bartend）：踏み台に乗って、上半身をカウンターの上に出す（lift：持ち上げる m／lean：頭を起こす）
+        pt.y += S.lift || 0;
+        pt.rx += S.lean || 0;
         break;
       }
       case 'stream': {
@@ -978,6 +981,7 @@ export class Creature {
       return;
     }
     f.eaten = true;
+    this.onEvent(this, 'ate', { food: f }); // 食べた（ミッション）
     this.hunger = Math.max(0, this.hunger - (likes.includes(f.type) ? 0.7 : 0.45));
     this.buddyNext = !this.giant && BUDDY.active && this.group.position.distanceTo(BUDDY.pos) < 25; // 食べたら、なついて一緒に泳ぐ
     if (likes[0] === f.type) {
