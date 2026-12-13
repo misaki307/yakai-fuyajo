@@ -84,8 +84,8 @@ export class Gamepad {
     this.now.sdown = this.ly > 0.55;
     this.now.sleft = this.lx < -0.55;
     this.now.sright = this.lx > 0.55;
-    // 押しっぱなしの十字キーは、0.4秒後から 0.12秒ごとにくり返す（メニューの中を動くとき）
-    for (const n of ['up', 'down', 'left', 'right', 'sup', 'sdown', 'sleft', 'sright']) {
+    // 押しっぱなしの十字キー（と L・R）は、0.4秒後から 0.12秒ごとにくり返す（メニューの中を動くとき）
+    for (const n of ['up', 'down', 'left', 'right', 'sup', 'sdown', 'sleft', 'sright', 'l', 'r', 'zl', 'zr']) {
       if (!this.now[n]) this.repeat[n] = 0;
       else this.repeat[n] = (this.repeat[n] || 0) + dt;
     }

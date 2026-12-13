@@ -2,7 +2,7 @@
 //  操作とカメラ
 //  自分はダイバー。カメラはダイバーのうしろ少し上からついていく（三人称）
 //  PC   ：WASD/矢印で移動、Space/E・Shift/Q で上下、ドラッグで視点、ホイールでカメラを寄せる・引く、クリックで観察
-//  ゲームコントローラー：左スティックで泳ぐ、右スティックで見回す、R/ZR・L/ZL で上下（js/game/gamepad.js・main.js の gamepadFrame）
+//  ゲームコントローラー：左スティックで、右スティックで向いた方へ泳ぐ（上下・斜めも）。R/ZR・L/ZL でも上下（js/game/gamepad.js・main.js の gamepadFrame）
 //  画面の移動パッド（PC・スマホ）：左下のスティックで前後と曲がる、▲▼ボタンで上下。スワイプ/ドラッグで視点、ピンチでカメラを寄せる・引く、タップで観察
 //  上下左右どこへでも：見上げて前へ進むと上へ、見下ろして進むと下へ泳ぐ（カメラの向き＝泳ぐ向き）
 //  酔わないように、カメラそのものは揺らさない・傾けない（揺れるのはダイバーの体とひれだけ）
@@ -236,9 +236,12 @@ export class CameraRig {
   }
 
   // 泳ぐ向き：カメラの角度から。少し見下ろしているくらい（±0.2）は水平のまま（ふつうに前へ進むと沈んでいかないように）
-  swimDir() {
+  //  free（コントローラーのスティック）：見ている向きへそのまま。ふだんの見下ろし(-0.12)を水平にして、上を向くほど急に上がり、いちばん上を向けば真上へ
+  swimDir(free = false) {
     const p = this.ex.pitch;
-    const sp = Math.sign(p) * Math.max(0, Math.abs(p) - 0.2) * 1.3;
+    const sp = free
+      ? THREE.MathUtils.clamp(Math.sign(p + 0.12) * Math.max(0, Math.abs(p + 0.12) - 0.04) * 1.45, -Math.PI / 2, Math.PI / 2)
+      : Math.sign(p) * Math.max(0, Math.abs(p) - 0.2) * 1.3;
     const yaw = this.ex.yaw;
     return new THREE.Vector3(-Math.sin(yaw) * Math.cos(sp), Math.sin(sp), -Math.cos(yaw) * Math.cos(sp));
   }
@@ -505,7 +508,7 @@ export class CameraRig {
       this.demoRoute = null;
       const mv = input.moveVector();
       const yaw = this.ex.yaw;
-      const fwd = this.swimDir(); // 見ている向き（上下も）へ泳ぐ
+      const fwd = this.swimDir(!!input.padFree); // 見ている向き（上下も）へ泳ぐ
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
       const speed = moveSpeed(this.ex.pos); // 店の中・シーンの中はゆっくり、街の上は速く
       const moving = mv.lengthSq() > 0.001;

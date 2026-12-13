@@ -9,6 +9,7 @@ import { AREAS, areaById } from './data/areas.js';
 import { CREATURES, NOTE_KEYS, foodById, SPECIES_LIST, FOODS } from './data/creatures.js';
 import { TITLES } from './data/residents.js';
 import { RetroPipeline } from './world/retroPipeline.js';
+import { buildStreamScreens } from './world/streamScreen.js';
 import { loadStage, STAGE, DOORS, EMBEDS, LINKS, locAt, locById, areaAt, sceneCovers, embedAt, collideWorld, heightRange, exteriorTop } from './world/stage.js';
 import { buildCity } from './world/city.js';
 import { buildStreetscape } from './world/streetscape.js';
@@ -169,6 +170,7 @@ addEventListener('resize', () => {
 // ---------- 世界 ----------
 // 先に Blender のシーンを読む（街の地図をシーンに合わせて書きかえる）→ そのあと街を組み立てる
 const stage = await loadStage(scene, { mobile: TOUCH });
+const streamScreens = buildStreamScreens(STAGE); // ラッコの配信部屋のモニター（ゲーム実況の画面）
 // 海底の起伏は、埋めこんだシーン（店・路地・公園など）の床とそのまわりでは平らに（地面がシーンの床から出て、生き物が沈んで見えないように）
 // 施設の一覧（入口の場所・ジャンル）と、中央広場の場所を先に決める（街の小物を広場に置かないように）
 buildFacilities();
@@ -517,11 +519,13 @@ const input = new Input(canvas, {
 bindMovePad(document.getElementById('movepad'), input, anyInput); // 画面の移動パッド（PC・スマホどちらにも出す）
 
 // ---------- ゲームコントローラー ----------
-//  探索：左スティック 泳ぐ ／ 右スティック 見回す ／ R・ZR 上へ ／ L・ZL 下へ（十字キーの上下でも）
+//  探索：左スティック 泳ぐ（右スティックで向いた方へ、上下も斜めも自由に） ／ 右スティック 見回す
+//        R・ZR 上へ ／ L・ZL 下へ（なくてもスティックだけで泳げる）
+//        十字キー ↑ ミッションの札をひらく・たたむ ／ ← エリア ／ → マップ ／ ↓ 広場へ
 //        A 観察する・入る（近くに何もなければ、画面のまんなかの生き物・住人を観察） ／ B やめる
 //        X エサ ／ Y 図鑑 ／ ＋ マップ ／ − さっきのエサをもう一度
 //  観察：スティック 回り込む ／ A（押しているあいだ）なでる ／ X エサをあげる ／ R・L 寄る・離れる ／ − 写真 ／ B 戻る
-//  図鑑・マップ・エサ・住人のパネル：十字キー（左スティック）でボタンを選ぶ ／ A 押す ／ B 閉じる ／ 右スティック スクロール
+//  図鑑・マップ・エサ・住人のパネル：十字キー（左スティック）でボタンを選ぶ ／ R・ZR で右、L・ZL で左のボタンへ ／ A 押す ／ B 閉じる ／ 右スティック スクロール
 //  タイトル：A か ＋ で潜る
 const pad = new Gamepad();
 const padFocus = new PadFocus();
@@ -545,11 +549,14 @@ function padScroll(scope, dy) {
 }
 function gamepadFrame(dt) {
   input.pad.set(0, 0, 0);
+  input.padFree = false;
   if (!pad.poll(dt)) {
+    setPadHints(false);
     if (padScope) padFocus.clear();
     padScope = null;
     return;
   }
+  setPadHints(true);
   if (pad.justConnected) {
     pad.justConnected = null;
     if (started) hud.toast('コントローラーがつながりました');
@@ -569,8 +576,9 @@ function gamepadFrame(dt) {
   }
   if (scope) {
     padFocus.keep(scope);
-    const dir =
-      pad.tick('up') || pad.tick('sup') ? [0, -1] : pad.tick('down') || pad.tick('sdown') ? [0, 1] : pad.tick('left') || pad.tick('sleft') ? [-1, 0] : pad.tick('right') || pad.tick('sright') ? [1, 0] : null;
+    const T = (...ns) => ns.some((n) => pad.tick(n));
+    // R・ZR は右のボタンへ、L・ZL は左のボタンへ（十字キーの左右と同じ）
+    const dir = T('up', 'sup') ? [0, -1] : T('down', 'sdown') ? [0, 1] : T('left', 'sleft', 'l', 'zl') ? [-1, 0] : T('right', 'sright', 'r', 'zr') ? [1, 0] : null;
     if (dir) padFocus.move(scope, dir);
     if (P('a')) padFocus.press(scope);
     else if (P('b')) padEscape();
@@ -591,8 +599,9 @@ function gamepadFrame(dt) {
     return;
   }
   if (rig.mode !== 'explore') return;
-  const up = (pad.held('r') || pad.held('zr') || pad.held('up') ? 1 : 0) - (pad.held('l') || pad.held('zl') || pad.held('down') ? 1 : 0);
+  const up = (pad.held('r') || pad.held('zr') ? 1 : 0) - (pad.held('l') || pad.held('zl') ? 1 : 0);
   input.pad.set(pad.lx, -pad.ly, up);
+  input.padFree = Math.hypot(pad.lx, pad.ly) > 0.05; // スティックで泳ぐときは、見ている向きへそのまま（上を見れば上へ、斜め上なら斜め上へ）
   if (pad.rx || pad.ry) rig.dragLook(-pad.rx * 450 * dt, -pad.ry * 380 * dt);
   if (P('a')) {
     if (aimFood) {
@@ -616,6 +625,104 @@ function gamepadFrame(dt) {
   else if (P('plus')) openAreaMap();
   else if (P('minus')) dropFood(lastFood);
   else if (P('rs')) missions.guide(0); // 右スティック押しこみ：ミッション（いちばん上）へ案内
+  // 十字キー：↑ ミッションの札をひらく・たたむ ／ ← エリア ／ → マップ ／ ↓ 広場へ
+  else if (P('up')) missions.toggle();
+  else if (P('left')) openAreaMap('list');
+  else if (P('right')) openAreaMap('map');
+  else if (P('down')) goHub();
+}
+// ---------- 魚群探知（右上のレーダー＋その下の「探知」一覧） ----------
+//  レーダーの円の中（外は半径 75m、店の中はその部屋）にいる生き物・魚の群れを映す
+//  一覧は近い順に3つ。まだ見つけていない子は名前を出さず「正体不明の反応」（見つける楽しみを残す）
+const SONAR_OUT = 75;
+function sonarDots() {
+  const out = creatures
+    .filter((c) => c.group.visible !== false)
+    .map((c) => ({ x: c.group.position.x, z: c.group.position.z, kind: 'creature', unknown: !save.isDiscovered(c.data.id), big: (c.height || 1) > 1.3 }));
+  if (STAGE.active === 'outdoor') {
+    fish.schools.forEach((sc, i) => out.push({ x: sc.lead.x, z: sc.lead.z, kind: 'school', color: sc.kind.color, n: sc.n, spread: sc.spread, seed: i * 1.7 }));
+  }
+  return out;
+}
+const sonarEl = document.getElementById('sonar');
+let sonarT = 0;
+let sonarHtml = '';
+function bearingWord(dx, dz, dy) {
+  const yaw = Math.atan2(-camDir.x, -camDir.z);
+  let rel = Math.atan2(-dx, -dz) - yaw;
+  rel = Math.atan2(Math.sin(rel), Math.cos(rel)); // ＋＝左
+  const i = Math.round(rel / (Math.PI / 4));
+  const w = { 0: '前', 1: '左前', 2: '左', 3: '左うしろ', 4: 'うしろ', '-4': 'うしろ', '-3': '右うしろ', '-2': '右', '-1': '右前' }[i];
+  return w + (dy > 5 ? '・上' : dy < -5 ? '・下' : '');
+}
+function updateSonar(dt) {
+  if (!sonarEl) return;
+  sonarT -= dt;
+  if (sonarT > 0) return;
+  sonarT = 0.35;
+  const show = started && !demo && rig.mode === 'explore';
+  sonarEl.classList.toggle('hidden', !show);
+  if (!show) return;
+  const me = rig.ex.pos;
+  const here = STAGE.active;
+  const range = here === 'outdoor' ? SONAR_OUT : 9;
+  const list = [];
+  for (const c of creatures) {
+    if (c.group.visible === false || c.loc.id !== here) continue;
+    const p = c.group.position;
+    const d = Math.hypot(p.x - me.x, p.z - me.z);
+    if (!(d <= range)) continue; // 遠い・位置がまだ決まっていない子は出さない
+    const known = save.isDiscovered(c.data.id);
+    list.push({ d, dy: p.y - me.y, dx: p.x - me.x, dz: p.z - me.z, cls: known ? 'known' : 'unknown', text: known ? c.data.name : (c.height || 1) > 1.3 ? '正体不明の大きな反応' : '正体不明の反応' });
+  }
+  list.sort((a, b) => a.d - b.d);
+  const top = list.slice(0, 3);
+  if (here === 'outdoor') {
+    let best = null;
+    for (const sc of fish.schools) {
+      const d = Math.hypot(sc.lead.x - me.x, sc.lead.z - me.z);
+      if (d <= SONAR_OUT && (!best || d < best.d)) best = { d, dy: sc.lead.y - me.y, dx: sc.lead.x - me.x, dz: sc.lead.z - me.z, cls: 'school', color: sc.kind.color, text: `魚群 ${sc.kind.name} ×${sc.n}` };
+    }
+    if (best) {
+      if (top.length >= 3) top.pop();
+      top.push(best);
+      top.sort((a, b) => a.d - b.d);
+    }
+  }
+  const rows = top.map((r) => `<li class="${r.cls}"${r.color ? ` style="--sc:${r.color}"` : ''}><i></i><span>${r.text}</span><b>${Math.round(r.d)}m ${bearingWord(r.dx, r.dz, r.dy)}</b></li>`).join('');
+  const html = `<div class="sn-head">SONAR<span>探知 ${list.length}</span></div>${rows ? `<ul>${rows}</ul>` : '<p>反応なし</p>'}`;
+  if (html !== sonarHtml) {
+    sonarHtml = html;
+    sonarEl.innerHTML = html;
+  }
+}
+
+// コントローラーがつながっているあいだは、下のボタンの「キー」の印をコントローラーのボタンに変える
+const PAD_KEYS = { areas: '←', map: '＋', book: 'Y', home: '↓', feed: 'X' };
+let padHints = false;
+function setPadHints(on) {
+  if (on === padHints) return;
+  padHints = on;
+  document.body.classList.toggle('gp', on);
+  const bar = document.getElementById('hud-explore');
+  for (const [name, glyph] of Object.entries(PAD_KEYS)) {
+    for (const b of bar.querySelectorAll(`[data-action="${name}"]`)) {
+      let k = b.querySelector('.yk-key');
+      if (on) {
+        if (!k) {
+          k = document.createElement('kbd');
+          k.className = 'yk-key';
+          k.dataset.made = '1';
+          b.append(k);
+        }
+        if (k.dataset.orig == null) k.dataset.orig = k.dataset.made ? '' : k.textContent;
+        k.textContent = glyph;
+      } else if (k) {
+        if (k.dataset.made) k.remove();
+        else if (k.dataset.orig != null) k.textContent = k.dataset.orig;
+      }
+    }
+  }
 }
 function padTitleHint() {
   const el = document.getElementById('title-hint');
@@ -1395,6 +1502,8 @@ function frame(now) {
   diver.group.visible = !rig.tooClose || rig.mode === 'observe';
   const me = diver.group.position; // 自分のいる場所（生き物・魚が気にするのはダイバー）
   updateBuddy(me, camDir, dt, started && !demo); // エサを食べてなついた子が、ダイバーのとなりを泳ぐ（buddy.js）
+  streamScreens.update(dt);
+  updateSonar(dt); // 魚群探知の一覧（レーダーの下）
   missions.update(dt, { active: started && !demo, me, inFacility, genreName: currentArea ? genreOfArea(currentArea.id).name : '' });
 
   const world = { hour, cameraPos: me, viewPos: camera.position, creatures };
@@ -1501,8 +1610,8 @@ function frame(now) {
   hud.drawMaps({
     player: me,
     yaw: Math.atan2(-camDir.x, -camDir.z),
-    // 見つけた子は白い点、まだの子は「？」
-    dots: creatures.map((c) => ({ x: c.group.position.x, z: c.group.position.z, color: '#ffffff', unknown: !save.isDiscovered(c.data.id) })),
+    // 魚群探知：生き物（見つけた子は白、まだの子は赤橙の反応）と、魚の群れ（その魚の色の点のかたまり）
+    dots: sonarDots(),
     t: clock,
     here: area.id,
     route: wayfind.route,

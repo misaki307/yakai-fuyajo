@@ -2,7 +2,7 @@
 //  道案内：迷子にならず、入れるお店と生き物を見つけやすくする
 //  ・中央広場と案内所（HUB）：お店のまん中あたりの、いちばんひらけた道の上。遠くから見える光る塔と「案内所」の看板。
 //    近づくとマップを開ける。下のバーの「広場」でいつでもここへもどれる
-//  ・入口のリング：入れるお店の入口だけに、ジャンルの色で光るリング（建物の入口は立てて、ひらけた場所は地面に）
+//  ・入口のピン：入れるお店の入口だけに、地図アプリの目的地のようなしずく形のピン（赤・お店のしるし入り、足もとにジャンルの色の光。遠くほど大きく、目的地は弾む）
 //  ・近くのお店：入口から 12m 以内に近づくと、名前・入れること・まだ見つけていない生き物の数を出す（main.js → hud.js）
 //  ・ナビ：地図で目的地を選ぶと、海底にそって光る矢印の道（道の上を通る道順。town.js の roadRoute）。着いたら消える
 // =============================================================
@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import * as TOWN from './town.js';
 import { embedAt } from './stage.js';
 import { FACILITIES } from './landmarks.js';
+import { fillSign, measureSign } from './signFont.js'; // 看板の文字は Illustrator の書体（ADSかざぐるま）で
 
 export const HUB_COLOR = '#7ff6ff';
 
@@ -58,6 +59,69 @@ function glowTexture() {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+// 地図アプリの目的地のピン（しずく形・まん中に白い丸とお店のしるし）。ジャンルの色で塗る
+const pinCache = new Map();
+function pinTexture(color, icon) {
+  const key = color + icon;
+  if (pinCache.has(key)) return pinCache.get(key);
+  const W = 128;
+  const H = 176;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  const cx = W / 2;
+  const cy = 58;
+  const r = 50;
+  const tip = H - 6;
+  const drop = () => {
+    g.beginPath();
+    // 下の先から左右に接して、上の丸へ
+    const a = Math.asin(r / (tip - cy));
+    g.moveTo(cx, tip);
+    g.arc(cx, cy, r, Math.PI / 2 + a, Math.PI / 2 - a);
+    g.closePath();
+  };
+  // 外の白いふち＋影
+  g.shadowColor = 'rgba(0,0,0,0.35)';
+  g.shadowBlur = 8;
+  g.shadowOffsetY = 3;
+  g.fillStyle = '#ffffff';
+  g.save();
+  g.translate(cx, cy);
+  g.scale(1.06, 1.06);
+  g.translate(-cx, -cy);
+  drop();
+  g.fill();
+  g.restore();
+  g.shadowColor = 'transparent';
+  // 本体（上が明るいグラデーション）
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  const base = new THREE.Color(color);
+  const hi = base.clone().lerp(new THREE.Color('#ffffff'), 0.28);
+  const lo = base.clone().multiplyScalar(0.72);
+  grad.addColorStop(0, `#${hi.getHexString()}`);
+  grad.addColorStop(1, `#${lo.getHexString()}`);
+  g.fillStyle = grad;
+  drop();
+  g.fill();
+  // まん中の白い丸と、お店のしるし
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.arc(cx, cy, 30, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = `#${lo.getHexString()}`;
+  g.font = 'bold 34px "DotGothic16", "Hiragino Sans", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  fillSign(g, icon || '●', cx, cy + 2);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  pinCache.set(key, t);
+  return t;
+}
+
 // 道の上の矢印（>）。くり返して貼り、流して動かす
 function chevronTexture() {
   const c = document.createElement('canvas');
@@ -98,13 +162,13 @@ function hubSignTexture() {
   g.font = 'bold 60px "DotGothic16", sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('i', 62, 68);
+  fillSign(g, 'i', 62, 68);
   g.fillStyle = '#ffffff';
   g.font = '50px "DotGothic16", sans-serif';
-  g.fillText('案内所', 206, 52);
+  fillSign(g, '案内所', 206, 52);
   g.fillStyle = HUB_COLOR;
   g.font = '20px "DotGothic16", sans-serif';
-  g.fillText('INFORMATION', 206, 98);
+  fillSign(g, 'INFORMATION', 206, 98);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -192,34 +256,31 @@ export function buildWayfinding(scene, { mobile = false } = {}) {
     hub.add(light);
   }
 
-  // ---------- 入口のリング ----------
+  // ---------- 入口のピン（地図アプリの目的地のしるし） ----------
+  // 入口の前の、頭より少し上にうかぶしずく形のピン（いつもこちらを向く）。足もとに同じ色の小さな光だまり
   const ringItems = [];
-  const ringGeoUp = new THREE.TorusGeometry(1, 0.06, 4, 22);
-  const ringGeoFlat = new THREE.TorusGeometry(1, 0.05, 4, 28);
   const discGeo = new THREE.CircleGeometry(1, 20);
+  const PIN_H = 1.2; // ピンの高さ（m）
+  const PIN_RED = '#ea4335'; // 地図アプリの目的地のピンの赤（どのお店も同じ赤。足もとの光だまりはジャンルの色）
   for (const f of FACILITIES) {
     const e = f.entry;
     if (!e) continue;
-    const y0 = floorY(e.x + e.nx * 0.3, e.z + e.nz * 0.3);
-    const ringMat = additive(f.genre.color, 1.8);
-    const ring = new THREE.Mesh(e.upright ? ringGeoUp : ringGeoFlat, ringMat);
-    const disc = new THREE.Mesh(discGeo, additive(f.genre.color, 0.9, { map: glowTex }));
+    const front = e.upright ? 2.0 : 0; // 入口の少し手前（看板や戸をかくさない）
+    const px = e.x + e.nx * front;
+    const pz = e.z + e.nz * front;
+    const y0 = floorY(px, pz);
+    const pin = new THREE.Sprite(new THREE.SpriteMaterial({ map: pinTexture(PIN_RED, f.icon), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+    pin.center.set(0.5, 0); // 先っぽが下
+    pin.scale.set(PIN_H * (128 / 176), PIN_H, 1);
+    pin.renderOrder = 5;
+    const lift = 1.6; // 先っぽの高さ
+    pin.position.set(px, y0 + lift, pz);
+    const disc = new THREE.Mesh(discGeo, additive(f.genre.color, 0.7, { map: glowTex }));
     disc.rotation.x = -Math.PI / 2;
-    if (e.upright) {
-      ring.scale.setScalar(e.size);
-      ring.position.set(e.x + e.nx * 0.35, y0 + e.size + 0.12, e.z + e.nz * 0.35);
-      ring.rotation.y = Math.atan2(e.nx, e.nz);
-      disc.scale.setScalar(e.size * 1.15);
-      disc.position.set(e.x + e.nx * 0.9, y0 + 0.07, e.z + e.nz * 0.9);
-    } else {
-      ring.scale.setScalar(e.size);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(e.x, y0 + 0.12, e.z);
-      disc.scale.setScalar(e.size * 1.1);
-      disc.position.set(e.x, y0 + 0.08, e.z);
-    }
-    group.add(ring, disc);
-    ringItems.push({ f, ring, disc, base: e.size, phase: (f.x + f.z) * 0.1 });
+    disc.scale.setScalar(0.9);
+    disc.position.set(px, y0 + 0.07, pz);
+    group.add(pin, disc);
+    ringItems.push({ f, ring: pin, disc, y: y0 + lift, phase: (f.x + f.z) * 0.1 });
   }
 
   // ---------- ナビの道 ----------
@@ -324,9 +385,14 @@ export function buildWayfinding(scene, { mobile = false } = {}) {
       if (!outdoor) return { near, arrived };
       for (const r of ringItems) {
         const tgt = target === r.f;
-        const k = r.base * (1 + Math.sin(t * 2.4 + r.phase) * 0.05 + (tgt ? 0.12 + Math.sin(t * 6) * 0.06 : 0));
-        r.ring.scale.setScalar(k);
-        r.disc.material.opacity = 0.55 + Math.sin(t * 2.4 + r.phase) * 0.2 + (tgt ? 0.3 : 0);
+        // ピンはふわふわ上下。目的地のピンは大きく、ぴょんぴょん弾む
+        const d0 = Math.hypot(p.x - r.f.entry.x, p.z - r.f.entry.z);
+        const far = THREE.MathUtils.clamp((d0 - 10) / 60, 0, 1); // 遠いほど大きく（遠くからも見えるように）
+        const k = (1 + far * 1.6) * (tgt ? 1.35 : 1);
+        r.ring.scale.set(PIN_H * k * (128 / 176), PIN_H * k, 1);
+        const hop = tgt ? Math.abs(Math.sin(t * 3.2)) * 0.6 : Math.sin(t * 1.8 + r.phase) * 0.12;
+        r.ring.position.y = r.y + hop + far * 2;
+        r.disc.material.opacity = 0.45 + Math.sin(t * 2.4 + r.phase) * 0.15 + (tgt ? 0.3 : 0);
         const d = Math.hypot(p.x - r.f.entry.x, p.z - r.f.entry.z);
         r.ring.visible = r.disc.visible = d < 140;
         if (d < 12 && p.y < 10 && (!near || d < near.d)) near = { f: r.f, d };

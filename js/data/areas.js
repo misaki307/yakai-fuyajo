@@ -50,7 +50,7 @@ export const AREAS = [
     name: 'キャバクラ',
     en: 'CABARET',
     colors: ['#ff5fb7', '#ffc2a8', '#ff8fd0'],
-    signs: ['CLUB 珊瑚', '姫', 'Pearl', '初回60分', 'Lounge'],
+    signs: ['CLUB サンゴ', 'ひめ', 'Pearl', '初回60分', 'Lounge'],
     blurb: 'ピンクとローズゴールドの光。ハートの噴水の広場に、歩いて入れる CLUB ROUGE。',
     props: ['board', 'trash'],
     // 見た目：段々になったガラスの高層ビル。道の上にピンクの電球飾り、広場は巨大なネオンのハート
@@ -63,7 +63,7 @@ export const AREAS = [
     name: 'ホストクラブ',
     en: 'HOST CLUB',
     colors: ['#ff2244', '#a23bff', '#ffcc33'],
-    signs: ['烏賊', 'No.1', 'AQUA KING', '永久指名', 'CHAMPAGNE'],
+    signs: ['イカ', 'No.1', 'AQUA KING', '永久指名', 'CHAMPAGNE'],
     blurb: '赤・紫・金。シャンパンタワーの広場の南に HOST CLUB NOIR、東に夜海公園。',
     props: ['board'],
     // 見た目：金と赤の高層ビルに顔写真の大看板。道の上に金の電球飾り、広場はシャンパンタワー

@@ -72,6 +72,23 @@ body { font-family: var(--font); }
   image-rendering: auto;
   filter: drop-shadow(0 2px 8px rgba(0, 25, 35, 0.6));
 }
+/* 魚群探知の一覧（レーダーの下）：近い反応を3つ */
+.sonar { width: 210px; font: 11px/1.45 "Hiragino Sans", "Yu Gothic", sans-serif; color: #fff; text-shadow: 0 1px 4px #061d24; border-right: 1px solid rgba(255, 255, 255, 0.85); padding-right: 10px; text-align: right; pointer-events: none; }
+.sonar .sn-head { font: 10px/1 var(--mono); letter-spacing: 0.24em; margin-bottom: 4px; }
+.sonar .sn-head span { margin-left: 8px; color: #a4edda; letter-spacing: 0.1em; }
+.sonar ul { list-style: none; margin: 0; padding: 0; }
+.sonar li { display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+.sonar li span { overflow: hidden; text-overflow: ellipsis; max-width: 132px; }
+.sonar li b { font-weight: 400; color: #cfeee9; font-size: 10px; min-width: 62px; text-align: right; }
+.sonar li i { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #fff; box-shadow: 0 0 0 1.5px #8ff6ee; }
+.sonar li.unknown i { background: #ff7a4a; box-shadow: 0 0 6px #ff9a60; animation: sn-blink 1.2s ease-in-out infinite; }
+.sonar li.unknown span { color: #ffd0b0; }
+.sonar li.school i { background: var(--sc, #d8ff6a); box-shadow: 0 0 5px var(--sc, #d8ff6a); }
+.sonar p { margin: 0; color: #cfeee9; font-size: 10px; }
+@keyframes sn-blink { 50% { opacity: 0.35; } }
+@media (max-width: 680px) { .sonar { width: 150px; font-size: 10px; } .sonar li span { max-width: 84px; } .sonar li:nth-child(n + 3) { display: none; } }
+/* コントローラーがつながっているとき：ミッションの札に「十字キー↑でひらく」の印 */
+body.gp .ms-fold b::before { content: '↑'; font: 9px/1 var(--mono); border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 3px; padding: 1px 3px; margin-right: 6px; }
 .nav-chip {
   position: static;
   transform: none;
@@ -278,18 +295,21 @@ body.aiming #view { cursor: crosshair !important; }
 .ynu-logo { height: 1.15em; }
 
 /* ---------- ミッション（左上の札。js/game/missions.js） ---------- */
-.missions { margin-top: 10px; width: min(310px, 44vw); pointer-events: auto; color: #fff; text-shadow: 0 1px 4px #061d24; }
+.missions { margin-top: 10px; width: min(250px, 40vw); pointer-events: auto; color: #fff; text-shadow: 0 1px 4px #061d24; }
 .missions.hidden { display: none; }
+.missions.folded { width: 150px; } /* たたんだとき：小さな札だけ */
 .ms-fold { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; width: 100%; font: 10px/1 var(--mono); letter-spacing: 0.24em; padding: 4px 0 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.5); }
 .ms-fold span { color: #a4edda; letter-spacing: 0.12em; }
 .ms-fold b { margin-left: auto; font-weight: 400; }
+.missions.ping .ms-fold { animation: ms-ping 1.6s ease-out; } /* 達成したとき、たたんでいても札が光る */
+@keyframes ms-ping { 0%, 40% { color: #a4edda; text-shadow: 0 0 10px #a4edda; border-bottom-color: #a4edda; } 100% { color: #fff; } }
 .ms-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
-.ms-row { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 8px; width: 100%; padding: 7px 9px; background: rgba(4, 34, 44, 0.42); border-left: 2px solid #a4edda; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); transition: background 0.2s, transform 0.2s; }
+.ms-row { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 7px; width: 100%; padding: 5px 8px; background: rgba(4, 34, 44, 0.42); border-left: 2px solid #a4edda; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); transition: background 0.2s, transform 0.2s; }
 .ms-row:hover, .ms-row.gp-focus { background: rgba(10, 60, 72, 0.6); }
 .ms-kind { font-size: 10px; letter-spacing: 0.08em; padding: 2px 5px; border: 1px solid rgba(164, 237, 218, 0.8); color: #a4edda; white-space: nowrap; margin-top: 1px; }
 .ms-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.ms-title { font-size: 13px; letter-spacing: 0.04em; line-height: 1.35; }
-.ms-body small { font-size: 10px; color: #cfeee8; opacity: 0.85; line-height: 1.3; }
+.ms-title { font-size: 12px; letter-spacing: 0.04em; line-height: 1.35; }
+.ms-body small { display: none; } /* 説明は出さない（じゃまにならないよう、題だけ） */
 .ms-bar { display: block; height: 3px; background: rgba(255, 255, 255, 0.2); margin-top: 2px; }
 .ms-bar i { display: block; height: 100%; background: #a4edda; box-shadow: 0 0 6px #a4edda; transition: width 0.3s; }
 .ms-ct { font: 10px/1.3 var(--mono); color: #cfeee8; white-space: nowrap; margin-top: 2px; }

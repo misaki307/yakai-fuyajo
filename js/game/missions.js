@@ -17,6 +17,7 @@ const ZONE_GOAL = 120; // ジャンル（歓楽街など）を散歩する距離
 const NEXT_DELAY = 3.2; // 達成してから次のミッションが出るまで（秒）
 const RECENT = 8; // 同じミッションが続けて出ないように覚えておく数
 
+const FIND_NEAR = 6; // 見つける：これより近づいたら見つけたことにする（m）
 const ICON = { find: '見つける', observe: '観察', swim: '一緒に泳ぐ', feed: 'エサ', stroll: '散歩', zone: '散歩' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -35,7 +36,9 @@ export function buildMissions({ el, save, creatures, facilities, stage, hud, amb
   const speciesName = (sp) => creatures.find((c) => c.data.id === sp)?.data.name || sp;
   const facById = (id) => facilities.find((f) => f.id === id);
   const busy = new Set(); // いま出ているミッションの的（同じものを2つ出さない）
-  let collapsed = false;
+  // 札は最初はたたんでおく（「MISSION ＋」の小さな札だけ）。開いた・閉じたはおぼえておく
+  const OPEN_KEY = 'yakai.missions.open';
+  let collapsed = localStorage.getItem(OPEN_KEY) !== '1';
   let lastHtml = '';
 
   // ---------- ミッションを作る ----------
@@ -132,6 +135,9 @@ export function buildMissions({ el, save, creatures, facilities, stage, hud, amb
     hud.toast(`ミッション達成！　${text(m).title}`);
     ambience?.fx?.('jelly'); // きらきら
     render(true);
+    el.classList.remove('ping');
+    void el.offsetWidth;
+    el.classList.add('ping');
     setTimeout(() => {
       if (D.active[i] !== m) return;
       D.active[i] = make(i);
@@ -159,7 +165,14 @@ export function buildMissions({ el, save, creatures, facilities, stage, hud, amb
     const moved = BUDDY.speed > 0.4 ? BUDDY.speed * dt : 0;
     let changed = false;
     D.active.forEach((m, i) => {
-      if (!m || m.doneAt || !moved) return;
+      if (!m || m.doneAt) return;
+      // 見つける：その子のそば（同じ場所で、姿が見えている）まで来たら達成（観察しなくてよい）
+      if (m.kind === 'find') {
+        const c = byId(m.id);
+        if (c && c.group.visible && c.group.position.distanceTo(me) < Math.max(FIND_NEAR, (c.data.size || 1) * 2.5)) complete(i);
+        return;
+      }
+      if (!moved) return;
       let ok = false;
       if (m.kind === 'swim') {
         for (const c of creatures) {
@@ -204,24 +217,25 @@ export function buildMissions({ el, save, creatures, facilities, stage, hud, amb
       })
       .join('');
     const html = `<div class="ms-head"><button type="button" class="ms-fold" aria-expanded="${!collapsed}">MISSION<span>達成 ${D.done}</span><b>${collapsed ? '＋' : '−'}</b></button></div>${collapsed ? '' : `<div class="ms-list">${rows}</div>`}`;
+    el.classList.toggle('folded', collapsed);
     if (!force && html === lastHtml) return;
     lastHtml = html;
     el.innerHTML = html;
     for (const m of D.active) if (m) delete m.isNew;
   }
+  function toggle() {
+    collapsed = !collapsed;
+    localStorage.setItem(OPEN_KEY, collapsed ? '0' : '1');
+    render(true);
+  }
   el.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (e.target.closest('.ms-fold')) {
-      collapsed = !collapsed;
-      return render(true);
-    }
+    if (e.target.closest('.ms-fold')) return toggle();
     const b = e.target.closest('[data-mi]');
     if (b) guide(Number(b.dataset.mi));
   });
   for (const ev of ['pointerdown', 'pointerup', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
-  // スマホは最初はたたんでおく（画面がせまい）
-  if (matchMedia('(max-width: 680px)').matches) collapsed = true;
   render(true);
 
-  return { update, event, guide, render, get list() { return D.active; }, get done() { return D.done; } };
+  return { update, event, guide, render, toggle, get list() { return D.active; }, get done() { return D.done; } };
 }

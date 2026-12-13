@@ -16,7 +16,9 @@ import { zoneOf } from '../data/areas.js';
 import { sceneCovers } from './stage.js';
 import { FACILITIES } from './landmarks.js';
 import { rng } from './textures.js';
+import { fillSign, fillSignColumn, measureSign } from './signFont.js'; // 看板の文字は Illustrator の書体（ADSかざぐるま）で
 
+// 文字は Illustrator の書体（ADSかざぐるま、signFont.js）で描く。かざぐるまに無い漢字はかなに（焼肉→やきにく・寿司→すし など。2026-12-13）
 const FONT = '"DotGothic16", "Hiragino Kaku Gothic ProN", sans-serif';
 
 // 地の色・文字の色・ふちの色。neon = 黒地にネオン管の文字（文字だけ強く光る）
@@ -41,7 +43,7 @@ const SCHEMES = {
 const ZONE_STYLE = {
   kanraku: {
     schemes: ['whiteRed', 'red', 'red', 'yellow', 'yellow', 'neonYellow', 'neonCyan', 'whiteRed', 'orange', 'pink'], // ネオンは赤・黄・水色が中心
-    words: ['キャバクラ', 'ホスト', 'BAR', 'スナック', '居酒屋', '焼肉', '焼鳥', 'ラーメン', 'カラオケ', '無料案内所', '初回60分', '指名', 'シャンパン', 'CLUB', 'Lounge', '姫', '酒場', 'ホルモン', 'もつ鍋', '寿司', 'パチスロ', '麻雀', '占い', '24時間', '飲み放題', 'お好み焼', '餃子', '串カツ', 'ゲーム', '深海酒場', '珊瑚', '人魚'],
+    words: ['キャバクラ', 'ホスト', 'BAR', 'スナック', '居酒屋', 'やきにく', 'やきとり', 'ラーメン', 'カラオケ', '無料案内所', '初回60分', '指名', 'シャンパン', 'CLUB', 'Lounge', 'ひめ', '酒場', 'ホルモン', 'もつなべ', 'すし', 'パチスロ', 'マージャン', '占い', '24時間', '飲み放題', 'おこのみやき', 'ギョーザ', 'くしカツ', 'ゲーム', '深海酒場', 'サンゴ', '人魚'],
     density: { columns: [2, 4], stack: [4, 8], flat: [2, 4], fascia: 1, spill: 1 },
   },
   ongaku: {
@@ -51,17 +53,17 @@ const ZONE_STYLE = {
   },
   shogyo: {
     schemes: ['white', 'whiteBlue', 'whiteRed', 'yellow', 'neonCyan', 'red', 'orange'],
-    words: ['24H', '薬', 'ドラッグ', 'コンビニ', 'まんが喫茶', 'ネットカフェ', '牛丼', 'ラーメン', 'カフェ', 'メイド', 'ATM', '100円', 'OPEN', 'すし', '中華', '餃子', 'たこ焼', 'クレープ', '深海マート'],
+    words: ['24H', '薬', 'ドラッグ', 'コンビニ', 'まんがきっさ', 'ネットカフェ', '牛丼', 'ラーメン', 'カフェ', 'メイド', 'ATM', '100円', 'OPEN', 'すし', '中華', 'ギョーザ', 'たこやき', 'クレープ', '深海マート'],
     density: { columns: [1, 2], stack: [2, 4], flat: [1, 3], fascia: 1, spill: 1 },
   },
   jutaku: {
     schemes: ['white', 'whiteBlue', 'yellowBlack', 'neonCyan', 'yellow'],
-    words: ['アパート', '月極', 'クリーニング', 'コインランドリー', '歯科', '整体', 'たばこ', '米', '酒', 'パン'],
+    words: ['アパート', '月極', 'クリーニング', 'コインランドリー', 'デンタル', '整体', 'たばこ', '米', '酒', 'パン'],
     density: { columns: [0, 1], stack: [1, 2], flat: [0, 1], fascia: 0.5, spill: 0.6 },
   },
   odori: {
     schemes: ['yellow', 'red', 'whiteRed', 'neonCyan', 'white', 'orange'],
-    words: ['TAXI', 'HOTEL', '駐車場', '百貨店', '銀行', '地下鉄', '出口', 'ホテル', 'ゲーム', 'カラオケ', '焼肉', '居酒屋', 'パチスロ', 'ラーメン'],
+    words: ['TAXI', 'HOTEL', '駐車場', '百貨店', '銀行', '地下鉄', '出口', 'ホテル', 'ゲーム', 'カラオケ', 'やきにく', '居酒屋', 'パチスロ', 'ラーメン'],
     density: { columns: [1, 2], stack: [2, 4], flat: [1, 2], fascia: 0.85, spill: 0.9 },
   },
 };
@@ -94,18 +96,18 @@ function drawSign(kind, text, sc, floor) {
   g.textBaseline = 'middle';
   if (kind === 'v') {
     g.font = `26px ${FONT}`;
-    chars.forEach((ch, i) => g.fillText(ch, W / 2, 22 + i * 30));
+    fillSignColumn(g, chars, W / 2, chars.map((_, i) => 22 + i * 30));
     if (floor) {
       // 下の段に、何階の店か（色を反転）
       g.fillStyle = sc.fg;
       g.fillRect(4, H - 28, W - 8, 24);
       g.fillStyle = sc.bg;
       g.font = `18px ${FONT}`;
-      g.fillText(floor, W / 2, H - 15);
+      fillSign(g, floor, W / 2, H - 15);
     }
   } else if (kind === 'h') {
     g.font = `26px ${FONT}`;
-    g.fillText(text, W / 2, H / 2 + 1);
+    fillSign(g, text, W / 2, H / 2 + 1);
   } else {
     // 店の看板：両はしに色の帯
     g.fillStyle = sc.edge;
@@ -113,7 +115,7 @@ function drawSign(kind, text, sc, floor) {
     g.fillRect(W - 22, 4, 18, H - 8);
     g.fillStyle = sc.fg;
     g.font = `26px ${FONT}`;
-    g.fillText(text, W / 2, H / 2 + 1);
+    fillSign(g, text, W / 2, H / 2 + 1);
   }
   return c;
 }

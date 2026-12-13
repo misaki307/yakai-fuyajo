@@ -100,6 +100,99 @@ async function buildAtlas() {
   return { tex, ...out };
 }
 
+// 部品のビル（B・N・V・O で始まる部品）の壁を探す道具
+//  wall(x, y, z, nx, nz, w, h)：地図の壁の点 (x,z) の前 1.6m から、壁の向き (nx,nz) の逆へ光線を当てる
+//  ・まん中と左右のはし（と上下）に当てて、どれも同じ平らな面（向きがそろい、深さの差が 6cm 以内）に当たったときだけ、その面の点と向きを返す
+//  ・ビルは 8m ごとのます目に分けておき、近くのビルにだけ光線を当てる（軽く）
+function wallFinder(streetscape) {
+  const pl = streetscape?.placements;
+  const group = streetscape?.group;
+  if (!pl || !group) return null;
+  group.updateMatrixWorld(true);
+  const CELL = 8;
+  const grid = new Map();
+  const box = new THREE.Box3();
+  const items = [];
+  for (const im of group.children) {
+    if (!im.isInstancedMesh || !/^[BNVO]/.test(im.name)) continue;
+    const list = pl.get(im.name);
+    if (!list) continue;
+    if (!im.geometry.boundingBox) im.geometry.computeBoundingBox();
+    for (const M of list) {
+      const mw = new THREE.Matrix4().multiplyMatrices(im.matrixWorld, M);
+      box.copy(im.geometry.boundingBox).applyMatrix4(mw);
+      const it = { geo: im.geometry, mat: im.material, mw, box: box.clone() };
+      items.push(it);
+      for (let gx = Math.floor(box.min.x / CELL); gx <= Math.floor(box.max.x / CELL); gx++)
+        for (let gz = Math.floor(box.min.z / CELL); gz <= Math.floor(box.max.z / CELL); gz++) {
+          const k = gx + ',' + gz;
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push(it);
+        }
+    }
+  }
+  const ray = new THREE.Raycaster();
+  ray.far = 4;
+  const tmp = new THREE.Mesh();
+  const hits = [];
+  const o = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  const fn = new THREE.Vector3();
+  const nm = new THREE.Matrix3();
+  // 1本の光線：いちばん手前で、こちらを向いた面
+  function cast(x, y, z, nx, nz) {
+    o.set(x + nx * 1.6, y, z + nz * 1.6);
+    dir.set(-nx, 0, -nz);
+    ray.set(o, dir);
+    const seen = new Set();
+    let best = null;
+    for (const gx of [Math.floor((x - 2) / CELL), Math.floor((x + 2) / CELL)])
+      for (const gz of [Math.floor((z - 2) / CELL), Math.floor((z + 2) / CELL)]) {
+        for (const it of grid.get(gx + ',' + gz) || []) {
+          if (seen.has(it)) continue;
+          seen.add(it);
+          if (!ray.ray.intersectsBox(it.box)) continue;
+          tmp.geometry = it.geo;
+          tmp.material = it.mat;
+          tmp.matrixWorld.copy(it.mw);
+          hits.length = 0;
+          tmp.raycast(ray, hits);
+          for (const h of hits) {
+            if (!h.face || (best && h.distance >= best.distance)) continue;
+            fn.copy(h.face.normal).applyMatrix3(nm.getNormalMatrix(it.mw)).normalize();
+            if (Math.abs(fn.y) > 0.3 || fn.x * nx + fn.z * nz < 0.75) continue; // 壁の向きの面だけ
+            best = { distance: h.distance, x: h.point.x, z: h.point.z, nx: fn.x, nz: fn.z };
+          }
+        }
+      }
+    if (best) {
+      const l = Math.hypot(best.nx, best.nz);
+      best.nx /= l;
+      best.nz /= l;
+    }
+    return best;
+  }
+  return (x, y, z, nx, nz, w, h) => {
+    const c = cast(x, y, z, nx, nz);
+    if (!c) return null;
+    // 左右のはし・上下のはしも、同じ面にあるか（すき間やでっぱりにまたがって浮かないように）
+    const tx = -c.nz;
+    const tz = c.nx;
+    const hw = w * 0.42;
+    const hh = h * 0.42;
+    const pts = [
+      [c.x + tx * hw, y, c.z + tz * hw],
+      [c.x - tx * hw, y, c.z - tz * hw],
+    ];
+    if (h > 0.5) pts.push([c.x, y + hh, c.z], [c.x, y - hh, c.z]);
+    for (const [px, py, pz] of pts) {
+      const e = cast(px, py, pz, c.nx, c.nz);
+      if (!e || Math.abs(e.distance - 1.6) > 0.06) return null; // はしの光線は壁の上の点の 1.6m 前から当てるので、同じ面なら 1.6m
+    }
+    return c;
+  };
+}
+
 export async function buildStickers(scene, streetscape, { mobile = false } = {}) {
   const A = await buildAtlas();
   const group = new THREE.Group();
@@ -202,7 +295,10 @@ export async function buildStickers(scene, streetscape, { mobile = false } = {})
   }
 
   // ---------- ビルの1階の壁 ----------
+  //  地図の上の「壁の線」と、実際に建てた部品のビルの壁は少しずれる（へこみ・すき間・建てなかった所）。
+  //  そこで、貼る前に部品のビルへ光線を当てて、ほんとうの壁の面を探し、その面にぴったり貼る。壁が見つからない所には貼らない
   const I = new THREE.Matrix4();
+  const wall = wallFinder(streetscape);
   for (const f of FRONTAGES) {
     if (!f.slots || sceneCovers(f.x, f.z)) continue;
     const Z = WALL[zoneOf(f.area).id];
@@ -214,14 +310,19 @@ export async function buildStickers(scene, streetscape, { mobile = false } = {})
       const w = sl.w + (sl.grow || 0);
       const at = (along) => ({ x: f.x + tx * (sl.s + along), z: f.z + tz * (sl.s + along) });
       if (isInPlaza(at(w / 2).x, at(w / 2).z)) continue;
-      const out = 0.14; // 壁の面より少し外（ビルの部品の凹凸に埋もれないように）
+      // 壁に1枚：ほんとうの壁の面を探して、その面に貼る（lift＝重ねる順の、ほんの少しの浮き）
+      const put = (p, cy, pw, ph, d, rot, lift) => {
+        const hit = wall ? wall(p.x, cy, p.z, f.nx, f.nz, pw, ph) : null;
+        if (!hit) return;
+        flat(I, hit.x + hit.nx * lift, cy, hit.z + hit.nz * lift, hit.nx, hit.nz, pw, ph, d, rot);
+      };
       // 大きなタグ（壁の下のほう）
       if (r() < Z.graffiti && w > 2.4) {
         const d = pick(A.graffiti);
         const gw = Math.min(w - 0.6, rand(1.4, 2.4));
         const gh = gw / d.aspect;
         const p = at(rand(gw / 2 + 0.3, w - gw / 2 - 0.3));
-        flat(I, p.x + f.nx * out, 0.25 + gh / 2, p.z + f.nz * out, f.nx, f.nz, gw, gh, d, (r() - 0.5) * 0.1);
+        put(p, 0.25 + gh / 2, gw, gh, d, (r() - 0.5) * 0.1, 0);
       }
       // 重ね貼り
       if (r() < Z.bomb && w > 1.4) {
@@ -229,7 +330,7 @@ export async function buildStickers(scene, streetscape, { mobile = false } = {})
         const bh = rand(0.8, 1.3);
         const bw = bh * d.aspect;
         const p = at(rand(bw / 2 + 0.2, Math.max(bw / 2 + 0.21, w - bw / 2 - 0.2)));
-        flat(I, p.x + f.nx * (out + 0.004), rand(0.6, 1.0) + bh / 2, p.z + f.nz * (out + 0.004), f.nx, f.nz, bw, bh, d);
+        put(p, rand(0.6, 1.0) + bh / 2, bw, bh, d, 0, 0.004);
       }
       // ばらばらのステッカー
       const n = 1 + Math.floor(r() * 4);
@@ -238,7 +339,7 @@ export async function buildStickers(scene, streetscape, { mobile = false } = {})
         const h = rand(0.2, 0.42);
         const sw = h * d.aspect;
         const p = at(rand(0.3, Math.max(0.31, w - 0.3)));
-        flat(I, p.x + f.nx * (out + 0.008 + k * 0.002), rand(0.8, 2.3), p.z + f.nz * (out + 0.008 + k * 0.002), f.nx, f.nz, sw, h, d, (r() - 0.5) * 0.6);
+        put(p, rand(0.8, 2.3), sw, h, d, (r() - 0.5) * 0.6, 0.008 + k * 0.002);
       }
     }
   }

@@ -187,16 +187,27 @@ export class TownMap {
     } else {
       g.drawImage(radarBase(), v.x0 - GRID.x0, v.z0 - GRID.z0, v.sx, v.sz, 0, 0, W, W);
     }
-    // 走査線（ゆっくり回る）
-    const ang = (t * 0.9) % (Math.PI * 2);
-    const grd = g.createConicGradient ? g.createConicGradient(ang, cx, cy) : null;
+    // 走査線（ゆっくり回る。魚群探知機のように、線が通ったところの反応が光って、だんだん薄れる）
+    const TAU = Math.PI * 2;
+    const ang = (t * 1.6) % TAU;
+    const TRAIL = 0.16; // 走査線のうしろの光の尾（1周の割合）
+    const grd = g.createConicGradient ? g.createConicGradient(ang - TRAIL * TAU, cx, cy) : null;
     if (grd) {
-      grd.addColorStop(0, 'rgba(160, 255, 240, 0.22)');
-      grd.addColorStop(0.12, 'rgba(160, 255, 240, 0)');
+      grd.addColorStop(0, 'rgba(160, 255, 240, 0)');
+      grd.addColorStop(TRAIL * 0.995, 'rgba(160, 255, 240, 0.26)');
+      grd.addColorStop(TRAIL, 'rgba(160, 255, 240, 0)');
       grd.addColorStop(1, 'rgba(160, 255, 240, 0)');
       g.fillStyle = grd;
       g.fillRect(0, 0, W, W);
     }
+    g.strokeStyle = 'rgba(190, 255, 245, 0.7)';
+    g.lineWidth = 1 * s;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
+    g.stroke();
+    // 走査線が通ってからの時間（0 = いま通った）
+    const swept = (x, y) => ((ang - Math.atan2(y - cy, x - cx)) % TAU + TAU) % TAU;
     if (!L.indoor) {
       // 案内中の道（水色の点線）
       if (route && route.length > 1) {
@@ -258,17 +269,61 @@ export class TownMap {
         g.setLineDash([]);
       }
     }
-    // 生き物：見つけた子は白い点、まだの子は水色の点（ゆっくり明滅）
+    // 探知した反応（魚群探知機ふう）
+    //  魚群：黄緑の小さな点のかたまり ／ まだ見つけていない生き物：赤橙の大きな反応（走査線が通ると波紋）／ 見つけた生き物：白い点に水色の輪
+    const mPerPx = v.sx / W;
     for (const d of dots) {
       if (locAt(d.x, d.z) !== L) continue;
       const [x, y] = this.toPx(d.x, d.z);
-      if (Math.hypot(x - cx, y - cy) > R - 2 * s) continue;
-      g.globalAlpha = d.unknown ? 0.55 + 0.45 * Math.sin(t * 3 + d.x) : 0.9;
-      g.fillStyle = d.unknown ? '#8ff6ee' : '#ffffff';
-      g.beginPath();
-      g.arc(x, y, 1.6 * s, 0, Math.PI * 2);
-      g.fill();
-      g.globalAlpha = 1;
+      if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x - cx, y - cy) > R - 2 * s) continue;
+      const age = swept(x, y);
+      const glow = 0.32 + 0.68 * Math.exp(-age * 0.9);
+      if (d.kind === 'school') {
+        const k = Math.min(9, 3 + Math.round(d.n / 18));
+        const rr = Math.max(2.2 * s, Math.min(9 * s, (d.spread * 1.4) / mPerPx));
+        g.fillStyle = d.color;
+        g.globalAlpha = glow * 0.9;
+        for (let i = 0; i < k; i++) {
+          const a = i * 2.39996 + d.seed;
+          const q = Math.sqrt((i + 0.5) / k) * rr;
+          g.beginPath();
+          g.arc(x + Math.cos(a) * q, y + Math.sin(a) * q * 0.8, 1.3 * s, 0, TAU);
+          g.fill();
+        }
+        g.globalAlpha = 1;
+        continue;
+      }
+      if (d.unknown) {
+        const rr = (d.big ? 4.2 : 3.2) * s;
+        const rg = g.createRadialGradient(x, y, 0, x, y, rr);
+        rg.addColorStop(0, `rgba(255, 236, 150, ${glow})`);
+        rg.addColorStop(0.45, `rgba(255, 110, 60, ${glow * 0.9})`);
+        rg.addColorStop(1, 'rgba(255, 60, 40, 0)');
+        g.fillStyle = rg;
+        g.beginPath();
+        g.arc(x, y, rr, 0, TAU);
+        g.fill();
+        if (age < 1.2) {
+          // 走査線が通った直後：波紋が広がる
+          g.strokeStyle = `rgba(255, 150, 100, ${0.8 * (1 - age / 1.2)})`;
+          g.lineWidth = 1 * s;
+          g.beginPath();
+          g.arc(x, y, rr + age * 6 * s, 0, TAU);
+          g.stroke();
+        }
+      } else {
+        g.globalAlpha = 0.45 + 0.55 * glow;
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(x, y, 1.7 * s, 0, TAU);
+        g.fill();
+        g.strokeStyle = '#8ff6ee';
+        g.lineWidth = 0.8 * s;
+        g.beginPath();
+        g.arc(x, y, 3 * s, 0, TAU);
+        g.stroke();
+        g.globalAlpha = 1;
+      }
     }
     g.restore();
     // 目盛り：同心円・十字・北

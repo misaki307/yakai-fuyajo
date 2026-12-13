@@ -20,6 +20,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AREAS, areaById } from '../data/areas.js';
 import { facadeTexture, signTexture } from './textures.js';
 import * as TOWN from './town.js';
+import { repaintSigns } from './signRepaint.js';
 
 const loader = new GLTFLoader();
 
@@ -750,6 +751,7 @@ const fetchJson = (url) => fetch(url).then((r) => r.json());
 async function loadScene(file) {
   const base = `models/stage/${file}`;
   const [meta, bytes, gltf] = await Promise.all([fetchJson(`${base}.json`), fetchBin(`${base}.grid.bin`), loader.loadAsync(`${base}.glb`)]);
+  repaintSigns(gltf.scene, file); // 模型の看板の文字を Illustrator の書体で描き直す
   gltf.scene.traverse((o) => {
     if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(toRetro) : toRetro(o.material);
   });
@@ -984,6 +986,7 @@ export async function loadStage(scene, { mobile = false } = {}) {
     EXTERIORS.map(async (X) => {
       try {
         const g = await loader.loadAsync(X.file);
+        repaintSigns(g.scene, X.file.split('/').pop().replace(/\.glb$/, ''));
         g.scene.traverse((o) => {
           if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(toRetro) : toRetro(o.material);
         });

@@ -18,6 +18,8 @@ const KINDS = [
   { name: 'きいろ', color: '#ffd23a', glow: 0.7, size: 0.5, n: 80, y: [1.6, 6], speed: 2.4, spread: 2.6 },
   { name: 'ももいろ', color: '#ff6ab8', glow: 0.8, size: 0.45, n: 80, y: [2, 8], speed: 2.6, spread: 2.4 },
   { name: 'ぎんいろ', color: '#eef4ff', glow: 0.55, size: 0.75, n: 60, y: [4, 12], speed: 3.6, spread: 3.8 },
+  { name: 'あかうお', color: '#ff5638', glow: 0.45, size: 1.05, n: 110, y: [4, 16], speed: 2.4, spread: 5.0 }, // 大きな赤い魚の群れ（2026-12-12）
+  { name: 'しろうお', color: '#f6f2e6', glow: 0.5, size: 0.6, n: 90, y: [2, 8], speed: 2.2, spread: 2.2 },
 ];
 
 // 1ぴきの形（前が +z、長さ1m）。しっぽは縦のひれ
@@ -306,7 +308,7 @@ export function buildFish(scene, { mobile = false } = {}) {
   const k = mobile ? 0.5 : 1;
   const schools = [];
   // 街の通り：いろいろな群れを、街のあちこちから
-  const cityKinds = mobile ? [0, 1, 2, 3, 4, 0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 2]; // どの通りにも群れがいるくらい
+  const cityKinds = mobile ? [0, 1, 2, 3, 4, 5, 5, 6, 1, 5] : [0, 1, 2, 3, 4, 5, 6, 0, 1, 5, 3, 5, 6, 1, 2, 5, 4, 5, 6, 1]; // どの通りにも群れがいるくらい
   cityKinds.forEach((ki) => {
     const kind = KINDS[ki];
     schools.push(new School(group, kind, 'city', { count: Math.round(kind.n * k), yRange: kind.y, spread: kind.spread }));

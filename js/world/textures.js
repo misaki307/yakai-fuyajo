@@ -3,6 +3,7 @@
 //  わざと低解像度にして、ドットっぽさを出す
 // =============================================================
 import * as THREE from 'three';
+import { fillSign, fillSignColumn, measureSign } from './signFont.js'; // 看板の文字は Illustrator の書体（ADSかざぐるま）で
 
 export function rng(seed) {
   // 決まった種から毎回同じ乱数を出す（街並みが毎回同じになる）
@@ -50,10 +51,10 @@ export function signTexture(text, { vertical = false, style = 0 } = {}) {
   g.textBaseline = 'middle';
   if (vertical) {
     g.font = `22px ${FONT}`;
-    chars.forEach((ch2, i) => g.fillText(ch2, cw / 2, 22 + i * 28));
+    fillSignColumn(g, chars, cw / 2, chars.map((_, i) => 22 + i * 28));
   } else {
     g.font = `22px ${FONT}`;
-    g.fillText(text, cw / 2, ch / 2 + 1);
+    fillSign(g, text, cw / 2, ch / 2 + 1);
   }
   const tex = finish(c);
   tex.userData = { aspect: cw / ch };
@@ -214,7 +215,7 @@ export function emoteTexture(kind) {
 }
 
 // ホストの顔写真の大看板（シルエット風のドット絵。人物はぼかして、雰囲気だけ）
-const HOST_NAMES = ['No.1 烏賊', '永久指名', 'KAITO', 'RYO', '海月', 'SHO', '王子'];
+const HOST_NAMES = ['No.1 イカ', '永久指名', 'KAITO', 'RYO', '海月', 'SHO', '王子'];
 export function portraitTexture(seed) {
   const r = rng(seed);
   const c = document.createElement('canvas');
@@ -256,7 +257,7 @@ export function portraitTexture(seed) {
   g.fillStyle = '#ffffff';
   g.font = `9px ${FONT}`;
   g.textAlign = 'center';
-  g.fillText(HOST_NAMES[Math.floor(r() * HOST_NAMES.length)], 24, 9);
+  fillSign(g, HOST_NAMES[Math.floor(r() * HOST_NAMES.length)], 24, 9);
   return finish(c);
 }
 

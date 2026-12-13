@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { AREAS, ZONES, areaById, zoneOf } from '../data/areas.js';
 import { STAGE, EMBEDS, DOORS } from './stage.js';
 import { PLAZAS } from './town.js';
+import { fillSign, measureSign } from './signFont.js'; // 看板の文字は Illustrator の書体（ADSかざぐるま）で
 
 export const FACILITIES = [];
 
@@ -95,7 +96,7 @@ function signTexture(f) {
   const g = c.getContext('2d');
   const font = '40px "Hiragino Sans", "Yu Gothic", sans-serif';
   g.font = font;
-  const tw = Math.ceil(g.measureText(f.label).width);
+  const tw = Math.ceil(measureSign(g, f.label));
   c.width = tw + 80;
   c.height = H;
   g.fillStyle = 'rgba(4, 34, 44, 0.42)';
@@ -112,7 +113,7 @@ function signTexture(f) {
   g.fillStyle = '#ffffff';
   g.textBaseline = 'middle';
   g.font = font;
-  g.fillText(f.label, 56, H / 2 - 2);
+  fillSign(g, f.label, 56, H / 2 - 2);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return { tex, aspect: c.width / H };

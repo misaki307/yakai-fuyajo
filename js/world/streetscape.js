@@ -27,6 +27,8 @@ import { rng } from './textures.js';
 import { zoneOf } from '../data/areas.js';
 import { genreOfArea, FACILITIES } from './landmarks.js';
 import { addNeon } from './neonfield.js';
+import { repaintSigns } from './signRepaint.js';
+import { fillSign, measureSign } from './signFont.js'; // 看板の文字は Illustrator の書体（ADSかざぐるま）で
 
 const loader = new GLTFLoader();
 let MOBILE = false; // スマホ：建物の光の模様は省く（軽く）
@@ -71,6 +73,14 @@ function paintFor(zone, name) {
 const NARROW = ['B14_Slim_Mixed_Use', 'B17_Free_Information_Center', 'B01_Narrow_Tenant']; // すき間をうめる細いビル
 const V_SKY = ['V10_terrace', 'V11_spire', 'V12_crown']; // 67〜95m（街の目印になるタワー）
 const SKY_ZONES = new Set(['kanraku', 'shogyo', 'odori', 'ongaku']);
+// 高低差（2026-12-13）：低い店のすぐうしろに高層ビルがそびえる、谷のような街に
+//  ・通りのビル：となりと高さをそろえすぎない。のびる形のビル（STRETCH）はときどき縦にのばす
+//  ・区画の奥（ビルの裏のかたまり）にも、高層ビルを立てる（BACK_TOWERS。通りの低い店の奥にそびえる）
+//  ・いちばん高いところは海面（118m）の少し下まで
+const TOP_H = 112;
+const STRETCH = new Set(['B03_Glass_Tower', 'B14_Slim_Mixed_Use', 'N07_Night_Hotel', 'N04_Karaoke_Tower', 'V04_karaoke', 'V05_host_tower', 'V06_department', 'V07_music_stack', 'V08_glass_hotel', 'V09_twin_tower']);
+const BACK_TOWERS = ['V07_music_stack', 'V08_glass_hotel', 'V09_twin_tower', 'V10_terrace', 'V11_spire', 'V12_crown', 'B03_Glass_Tower', 'V05_host_tower', 'V06_department'];
+const BACK_TOWER_H = { kanraku: [40, 112], ongaku: [36, 100], shogyo: [34, 104], odori: [50, 112], jutaku: [18, 44] };
 // 海の建築（Ocean Architecture）：1つずつ。O06 は道をまたぐ門
 const OCEAN = ['O01_Tidal_Fold', 'O02_Current_Vortex', 'O03_Origami_Reef', 'O04_Pelagic_Capsule', 'O05_Checker_Current'];
 const GATE = 'O06_Abyss_Gate';
@@ -437,6 +447,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   const loaded = await Promise.all(KITS.map((k) => Promise.all([loader.loadAsync(`models/assets/${k}.glb`), fetch(`models/assets/${k}.json`).then((r) => r.json())])));
   const gltf = loaded[0][0];
   const info = Object.assign({}, ...loaded.map((l) => l[1]));
+  loaded.forEach(([g], i) => repaintSigns(g.scene, KITS[i])); // 模型の看板の文字を Illustrator の書体で描き直す
   const nodeOf = (name) => {
     for (const [g] of loaded) {
       const n = g.scene.getObjectByName(name);
@@ -481,7 +492,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   const scale = mobile ? 0.75 : 1; // スマホは小物を少なめに
   let buildings = 0;
   const skies = []; // 建てたタワーの場所（離して建てる）
-  const SKY_MAX = mobile ? 6 : 9;
+  const SKY_MAX = mobile ? 12 : 26;
   // 建てたビルの高さを、足もとのマスに書いておく（あとで当たり判定の地図 TOWN.HEIGHT を、見た目のビルに合わせる）
   const built = new Uint8Array(TOWN.HEIGHT.length);
   const raise = (cx, cz, tx, tz, w, d, h) => {
@@ -749,11 +760,11 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       if (!cands.length) cands = NARROW.filter((n) => fits(n) && info[n].h <= cap * 1.3);
       // 街の目印になるタワー：大通りぞいの奥行きのある区画に、ほかのタワーから離して
       let name = null;
-      if (SKY_ZONES.has(zone) && skies.length < SKY_MAX && avail >= 12 && f.across >= 10 && r() < 0.08) {
+      if (SKY_ZONES.has(zone) && skies.length < SKY_MAX && avail >= 10 && f.across >= 8 && r() < 0.2) {
         const cand = pick(V_SKY);
         const cx = f.x + tx * (s + info[cand].w / 2);
         const cz = f.z + tz * (s + info[cand].w / 2);
-        if (rest >= info[cand].w * 0.9 && skies.every((p) => Math.hypot(p.x - cx, p.z - cz) > 70)) name = cand;
+        if (rest >= info[cand].w * 0.9 && skies.every((p) => Math.hypot(p.x - cx, p.z - cz) > 42)) name = cand;
       }
       if (!name) {
         if (!cands.length) {
@@ -766,7 +777,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
         const ref = prevH ?? H;
         let tot = 0;
         const wts = cands.map((n) => {
-          const wt = 1 / (1 + Math.abs(info[n].h - ref) / 5) / (1 + (nCount[n] || 0) / 60);
+          const wt = 1 / (1 + Math.abs(info[n].h - ref) / 16) / (1 + (nCount[n] || 0) / 60); // となりと高さが近すぎないように（高低差）
           tot += wt;
           return wt;
         });
@@ -814,7 +825,11 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       }
       occupy(box);
       const sz = d / a.d;
-      const sy = rand(0.92, 1.14); // 高さを少しずつ変える（屋根の線がそろいすぎないように）
+      let sy = rand(0.92, 1.14); // 高さを少しずつ変える（屋根の線がそろいすぎないように）
+      // のびる形のビルは、ときどき縦にのばして高層に（細い道ぞいはのばさない）
+      if (STRETCH.has(name) && cap === Infinity && r() < 0.45) sy = Math.min(rand(1.3, 2.4), TOP_H / a.h);
+      // タワーは 85〜112m に
+      if (V_SKY.includes(name)) sy = rand(85, TOP_H) / a.h;
       if (V_SKY.includes(name)) skies.push({ x: box.x, z: box.z });
       const besideMark = marks.some((m) => Math.hypot(m.x - box.x, m.z - box.z) < m.w / 2 + w / 2 + 4);
       f.slots.push({ name, s, w, sx, sy, sz, d, h: a.h * sy, cx: box.x, cz: box.z, nearMark: besideMark });
@@ -1048,6 +1063,51 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       group.add(mesh);
     }
     console.info(`[streetscape] ビルの裏のかたまり ${rects.length} 個、三角形 ${backTris}`);
+    // 区画の奥の高層ビル：広い「裏のかたまり」の上に、ほかのタワーから離して立てる（通りの低い店の奥にそびえる）
+    const btr = rng(9091);
+    const towers = skies.map((p) => ({ x: p.x, z: p.z }));
+    const MAXB = mobile ? 14 : 42;
+    let nb = 0;
+    const order2 = rects.filter((R) => (R.i1 - R.i0 + 1) >= 7 && (R.j1 - R.j0 + 1) >= 7).sort(() => btr() - 0.5);
+    for (const R of order2) {
+      if (nb >= MAXB) break;
+      const W = R.i1 - R.i0 + 1;
+      const D = R.j1 - R.j0 + 1;
+      const cx = TOWN.GRID.x0 + R.i0 + W / 2;
+      const cz = TOWN.GRID.z0 + R.j0 + D / 2;
+      if (towers.some((p) => Math.hypot(p.x - cx, p.z - cz) < 34)) continue;
+      if (TOWN.HUB.ready && Math.hypot(cx - TOWN.HUB.x, cz - TOWN.HUB.z) < TOWN.HUB.r + 20) continue;
+      const zone = zoneOf(TOWN.areaAt(cx, cz)).id;
+      const band = BACK_TOWER_H[zone] || BACK_TOWER_H.odori;
+      const name = BACK_TOWERS[Math.floor(btr() * BACK_TOWERS.length)];
+      const a = info[name];
+      if (!a) continue;
+      const turn = btr() < 0.5;
+      const fw = turn ? a.d : a.w; // x 方向の幅
+      const fd = turn ? a.w : a.d;
+      const sxz = Math.min(1.25, (W - 1) / fw, (D - 1) / fd);
+      if (sxz < 0.6) continue;
+      const hgt = Math.min(TOP_H, band[0] + Math.pow(btr(), 0.8) * (band[1] - band[0]));
+      if (hgt < R.h + 8) continue; // 裏のかたまりより十分高いときだけ
+      const sy = Math.min(hgt / a.h, sxz * 2.6); // 細長くのばしすぎない
+      const yaw = (turn ? Math.PI / 2 : 0) + (btr() < 0.5 ? Math.PI : 0);
+      put(name, cx, 0, cz, yaw, sxz, sy, sxz, paintFor(zone, name));
+      const top = Math.min(255, Math.ceil(a.h * sy));
+      const hw = (fw * sxz) / 2;
+      const hd = (fd * sxz) / 2;
+      for (let j = Math.floor(cz - hd - TOWN.GRID.z0); j <= Math.floor(cz + hd - TOWN.GRID.z0); j++) {
+        for (let i = Math.floor(cx - hw - TOWN.GRID.x0); i <= Math.floor(cx + hw - TOWN.GRID.x0); i++) {
+          if (i < R.i0 || i > R.i1 || j < R.j0 || j > R.j1) continue;
+          const k = j * GW + i;
+          if (HT[k] < top) HT[k] = top;
+        }
+      }
+      R.tower = true;
+      towers.push({ x: cx, z: cz });
+      nb++;
+      buildings++;
+    }
+    console.info(`[streetscape] 区画の奥の高層ビル ${nb} 本`);
   }
 
   // ---------- 小物：ビルの前の歩道 ----------
@@ -1417,6 +1477,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   }
   // (4) ビルとビルの間（裏のかたまりの平らな屋上）：群生地なら、サンゴと海藻の畑
   for (const R of backRects) {
+    if (R.tower) continue; // 高層ビルの立つ屋上は畑にしない
     const x0 = TOWN.GRID.x0 + R.i0;
     const x1 = TOWN.GRID.x0 + R.i1 + 1;
     const z0 = TOWN.GRID.z0 + R.j0;
@@ -1868,10 +1929,10 @@ const DECOR = {
 };
 // 屋上の看板の文字（生活圏ごと）
 const BOARD_WORDS = {
-  kanraku: ['CLUB 珊瑚', '姫', 'Lounge', '指名', 'No.1', 'CHAMPAGNE', '真珠', '夜光'],
+  kanraku: ['CLUB サンゴ', 'ひめ', 'Lounge', '指名', 'No.1', 'CHAMPAGNE', 'しんじゅ', '夜光'],
   ongaku: ['LIVE', 'DJ', 'BASS', '♪', 'B1F', '音波', 'ROCK'],
   shogyo: ['24h', 'OPEN', 'SALE', '深海マート', '薬', 'ATM', '100円'],
-  jutaku: ['湯', '月極', 'アパート'],
+  jutaku: ['ゆ', '月極', 'アパート'],
   odori: ['TAXI', 'HOTEL', '空車', '駐車場', 'P', '深海銀行'],
 };
 // 看板の絵を1枚の大きな絵（256×96 のマス、4列）にまとめる。黒い地に、ネオンの文字
@@ -1897,17 +1958,17 @@ function boardAtlas() {
     g.strokeRect(x + 6, y + 6, 244, 84);
     let size = 64;
     g.font = `${size}px "DotGothic16", "Hiragino Kaku Gothic ProN", sans-serif`;
-    while (g.measureText(e.word).width > 220 && size > 20) g.font = `${(size -= 4)}px "DotGothic16", "Hiragino Kaku Gothic ProN", sans-serif`;
+    while (measureSign(g, e.word) > 220 && size > 20) g.font = `${(size -= 4)}px "DotGothic16", "Hiragino Kaku Gothic ProN", sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.shadowColor = e.color;
     g.shadowBlur = 14;
     g.fillStyle = e.color;
-    g.fillText(e.word, x + 128, y + 50);
+    fillSign(g, e.word, x + 128, y + 50);
     g.shadowBlur = 0;
     g.fillStyle = '#ffffff';
     g.globalAlpha = 0.55;
-    g.fillText(e.word, x + 128, y + 50);
+    fillSign(g, e.word, x + 128, y + 50);
     g.globalAlpha = 1;
     e.cell = k;
   });
