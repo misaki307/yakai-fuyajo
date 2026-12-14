@@ -44,16 +44,19 @@ const WHITE = new THREE.Color(1, 1, 1);
 // narrow：すき間をうめる細いビル（エリアに合うものだけ。歓楽街の無料案内所が住宅街に出ないように）
 // 2026-12-13「雰囲気が合っていない・建物をエリアごとにそろえて」→ 種類ごとにまとめた（住宅街は住まいと町の店、商業街は店、音楽街は音楽の店…）
 const STYLE = {
-  roji: { band: [4, 10], set: ['N01_Tide_Ramen', 'N02_Seabed_Izakaya', 'N09_Fish_Diner', 'N06_Wharf_Market', 'B20_Izakaya_Lanterns', 'B13_Bar', 'B09_Ramen_Shop', 'B12_Closed_Shop', 'V01_alley_izakaya'], narrow: ['B20_Izakaya_Lanterns', 'B13_Bar', 'B12_Closed_Shop'] }, // 路地裏：低い飲み屋の並び
-  snack: { band: [4, 13], set: ['N02_Seabed_Izakaya', 'B13_Bar', 'B20_Izakaya_Lanterns', 'B12_Closed_Shop', 'N09_Fish_Diner', 'V02_alley_snack', 'V01_alley_izakaya', 'B01_Narrow_Tenant'], narrow: ['B13_Bar', 'B20_Izakaya_Lanterns', 'B01_Narrow_Tenant'] },
-  kyaba: { band: [8, 32], set: ['N03_Deep_Arcade', 'N04_Karaoke_Tower', 'N07_Night_Hotel', 'B16_Love_Hotel_Lumina', 'B17_Free_Information_Center', 'B18_Internet_Manga_Cafe', 'B10_Arcade', 'B05_Small_Hotel', 'B01_Narrow_Tenant', 'B14_Slim_Mixed_Use', 'V04_karaoke', 'V05_host_tower'], narrow: ['B14_Slim_Mixed_Use', 'B17_Free_Information_Center', 'B01_Narrow_Tenant'] }, // 歓楽街：ネオンのホテル・カラオケ・ゲームセンター
-  host: { band: [12, 48], set: ['B03_Glass_Tower', 'B14_Slim_Mixed_Use', 'N07_Night_Hotel', 'B16_Love_Hotel_Lumina', 'B05_Small_Hotel', 'B01_Narrow_Tenant', 'V05_host_tower', 'V08_glass_hotel'], narrow: ['B14_Slim_Mixed_Use', 'B01_Narrow_Tenant'] },
-  dj: { band: [5, 42], set: ['N10_Abyss_Club', 'N11_Record_Store', 'N05_Electronic_Repair', 'N04_Karaoke_Tower', 'B21_Live_House', 'B15_Concrete_Annex', 'B11_Parking_Garage', 'V07_music_stack', 'V04_karaoke'], narrow: ['N11_Record_Store', 'N05_Electronic_Repair', 'B14_Slim_Mixed_Use'] }, // 音楽街：クラブ・レコード・ライブハウスとコンクリート
+  roji: { band: [4, 10], set: ['D04_Terrace_Bar_H', 'D04_Terrace_Bar_K', 'N01_Tide_Ramen', 'N02_Seabed_Izakaya', 'N09_Fish_Diner', 'N06_Wharf_Market', 'B20_Izakaya_Lanterns', 'B13_Bar', 'B09_Ramen_Shop', 'B12_Closed_Shop', 'V01_alley_izakaya'], narrow: ['B20_Izakaya_Lanterns', 'B13_Bar', 'B12_Closed_Shop'] }, // 路地裏：低い飲み屋の並び
+  snack: { band: [4, 13], set: ['D02_Stair_Alley_K', 'D02_Stair_Alley_H', 'D04_Terrace_Bar_K', 'D04_Terrace_Bar_H', 'N02_Seabed_Izakaya', 'B13_Bar', 'B20_Izakaya_Lanterns', 'B12_Closed_Shop', 'N09_Fish_Diner', 'V02_alley_snack', 'V01_alley_izakaya', 'B01_Narrow_Tenant'], narrow: ['B13_Bar', 'B20_Izakaya_Lanterns', 'B01_Narrow_Tenant'] },
+  kyaba: { band: [8, 32], set: ['D01_Neon_Corner_K', 'D02_Stair_Alley_K', 'D01_Neon_Corner_H', 'D03_Glass_Hall_K', 'D04_Terrace_Bar_K', 'N03_Deep_Arcade', 'N04_Karaoke_Tower', 'N07_Night_Hotel', 'B16_Love_Hotel_Lumina', 'B17_Free_Information_Center', 'B18_Internet_Manga_Cafe', 'B10_Arcade', 'B05_Small_Hotel', 'B01_Narrow_Tenant', 'B14_Slim_Mixed_Use', 'V04_karaoke', 'V05_host_tower'], narrow: ['B14_Slim_Mixed_Use', 'B17_Free_Information_Center', 'B01_Narrow_Tenant'] }, // 歓楽街：ネオンのホテル・カラオケ・ゲームセンター
+  host: { band: [12, 48], set: ['D01_Neon_Corner_H', 'D02_Stair_Alley_H', 'D03_Glass_Hall_H', 'D03_Glass_Hall_K', 'B03_Glass_Tower', 'B14_Slim_Mixed_Use', 'N07_Night_Hotel', 'B16_Love_Hotel_Lumina', 'B05_Small_Hotel', 'B01_Narrow_Tenant', 'V05_host_tower', 'V08_glass_hotel'], narrow: ['B14_Slim_Mixed_Use', 'B01_Narrow_Tenant'] },
+  dj: { band: [5, 42], set: ['D01_Neon_Corner_M', 'D02_Stair_Alley_M', 'N10_Abyss_Club', 'N11_Record_Store', 'N05_Electronic_Repair', 'N04_Karaoke_Tower', 'B21_Live_House', 'B15_Concrete_Annex', 'B11_Parking_Garage', 'V07_music_stack', 'V04_karaoke'], narrow: ['N11_Record_Store', 'N05_Electronic_Repair', 'B14_Slim_Mixed_Use'] }, // 音楽街：クラブ・レコード・ライブハウスとコンクリート
   konbini: { band: [4, 38], set: ['B08_Drugstore', 'B07_Laundry', 'B19_Gyudon_Shop', 'N08_Coin_Laundry', 'N12_Midnight_Books', 'N01_Tide_Ramen', 'B18_Internet_Manga_Cafe', 'B02_Tile_Office', 'B06_Department_Store', 'V06_department'], narrow: ['B14_Slim_Mixed_Use', 'B12_Closed_Shop'] }, // 商業街：ドラッグストア・本屋・食堂・デパート
   taxi: { band: [10, 55], set: ['B06_Department_Store', 'B02_Tile_Office', 'B03_Glass_Tower', 'B25_Multistory_Car_Park', 'B05_Small_Hotel', 'B04_Apartment', 'N07_Night_Hotel', 'V06_department', 'V08_glass_hotel', 'V09_twin_tower'], narrow: ['B14_Slim_Mixed_Use', 'B01_Narrow_Tenant'] }, // 大通り：オフィス・ガラスのビル・デパート
   jutaku: { band: [4, 20], set: ['B04_Apartment', 'V03_apartment', 'N08_Coin_Laundry', 'B07_Laundry', 'B15_Concrete_Annex', 'B12_Closed_Shop', 'B19_Gyudon_Shop', 'B01_Narrow_Tenant'], narrow: ['B12_Closed_Shop', 'B01_Narrow_Tenant'] }, // 住宅街：マンションと町の小さな店（ネオンの店は置かない）
   highway: { band: [6, 14], set: ['B11_Parking_Garage', 'B25_Multistory_Car_Park', 'B15_Concrete_Annex', 'B26_Coin_Parking_Entrance', 'B02_Tile_Office'], narrow: ['B26_Coin_Parking_Entrance', 'B12_Closed_Shop'] },
 };
+// D〜：細かいネオンのビル（tools/district_bldg_to_glb.py → models/assets/district.glb・district2.glb）。色ちがいは _K 歓楽街 ピンク／_H ホスト街 赤と金／_M 音楽街 青とすみれ
+//   D01 ネオン角ビル・D02 階段の横丁（_K _H _M）、D03 斜めガラスの会館・D04 段丘のバー（歓楽街だけ：_K _H。2026-12-15「歓楽街に追加」）
+//   2026-12-15「細かい茶色の低いビルばかりで住宅街みたい。こういうビルを歓楽街か音楽街に、何個か、色を変えて区別して」
 const STYLE_OF_ZONE = { kanraku: 'kyaba', ongaku: 'dj', shogyo: 'konbini', jutaku: 'jutaku', odori: 'taxi' }; // エリアの外の通りは、生活圏で
 // ビルの壁の色：生活圏ごとの色見本から、ビルごとに1色（null = 元の色のまま）。となりと同じ色が続きにくいように
 const PAINT = {
@@ -554,7 +557,7 @@ function sandDecalMaterial(m) {
 }
 
 export async function buildStreetscape(scene, { mobile = false } = {}) {
-  const KITS = ['assets', 'vertical', 'street', 'ocean', 'seabed', 'crossing']; // models/assets/ の部品集（seabed：夜海不夜城の道路と海底 / crossing：歓楽街の入口の交差点）
+  const KITS = ['assets', 'vertical', 'street', 'ocean', 'seabed', 'crossing', 'district', 'district2']; // models/assets/ の部品集（seabed：夜海不夜城の道路と海底 / crossing：歓楽街の入口の交差点）
   MOBILE = mobile;
   const loaded = await Promise.all(KITS.map((k) => Promise.all([loader.loadAsync(`models/assets/${k}.glb`), fetch(`models/assets/${k}.json`).then((r) => r.json())])));
   const gltf = loaded[0][0];
@@ -569,7 +572,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   };
   // ビル・海の建築の、本当の壁と屋上を測っておく（看板・ネオン・屋上の物を、浮かせずに付けるため）
   for (const name of Object.keys(info)) {
-    if (!/^[BNVO]\d/.test(name) || SHAPE[name]) continue;
+    if (!/^[BNVOD]\d/.test(name) || SHAPE[name]) continue;
     const node = nodeOf(name);
     if (node) SHAPE[name] = measureModel(node);
   }
@@ -975,7 +978,8 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       const cz = sl.cz + tz * ((sl.grow || 0) / 2);
       sl.w = w;
       sl.sx = sx;
-      sl.paint = paintOnStreet(zone);
+      const pc = paintOnStreet(zone);
+      sl.paint = sl.name[0] === 'D' ? null : pc; // 細かいネオンのビルは、色ちがいの部品そのままの色で
       put(sl.name, cx, 0, cz, yaw, sx, sl.sy, sl.sz, sl.paint);
       raise(cx, cz, tx, tz, w, sl.d, sl.h);
       minH = Math.min(minH, sl.h);
@@ -2061,7 +2065,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   const FAR_BUILD = mobile ? 150 : 190; // 霧（0.011）でほぼ見えなくなる距離
   const FAR_PROP = mobile ? 60 : 85;
   const C_BUILD = /^C(0[2379]|13)/; // 交差点の建物（C01 全面LEDは目印なので遠くからも）
-  const farOf = (name) => (name[0] === 'V' || name[0] === 'O' || name.startsWith('C01') ? Infinity : name[0] === 'B' || name[0] === 'N' || C_BUILD.test(name) ? FAR_BUILD : FAR_PROP);
+  const farOf = (name) => (name[0] === 'V' || name[0] === 'O' || name.startsWith('C01') ? Infinity : name[0] === 'B' || name[0] === 'N' || name[0] === 'D' || C_BUILD.test(name) ? FAR_BUILD : FAR_PROP);
   const culled = []; // { far, pos: Float32Array(x,y,z…), mats: Float32Array(16×n), meshes: InstancedMesh[] }
   for (const [name, list] of placements) {
     const base = name.split('#')[0];
@@ -2104,7 +2108,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       const geo = mesh.geometry.clone();
       geo.applyMatrix4(new THREE.Matrix4().copy(node.matrixWorld).invert().multiply(mesh.matrixWorld));
       const isSea = base[0] === 'S' || base[0] === 'P' && base.startsWith('P26') || /^Y[SKC]/.test(base);
-      const flags = { sway, bio, caustic: 'BNVO'.includes(base[0]) || /^Y[KS]0/.test(base) || C_BUILD.test(base), neon: isSea, paint: 'BNV'.includes(base[0]) && !name.endsWith('#w') };
+      const flags = { sway, bio, caustic: 'BNVOD'.includes(base[0]) || /^Y[KS]0/.test(base) || C_BUILD.test(base), neon: isSea, paint: 'BNV'.includes(base[0]) && !name.endsWith('#w') };
       let mats;
       const ms = Array.isArray(mesh.material) ? mesh.material : null;
       if (ms && geo.groups.length && ms.every((m) => !m.map && !m.emissiveMap && !(m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.01) && !m.transparent)) {
@@ -2123,6 +2127,20 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
         geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
         geo.clearGroups();
         mats = vertexColorMat(selfLight(name), glowOf(name), flags);
+      } else if (base[0] === 'D' && geo.attributes.color_1) {
+        // 細かいネオンのビル：色は頂点に焼いてある（書き出しで 2 つめの色の層 COLOR_1 に入る。1 つめは白だけ）。
+        // 本体（_body）はうっすら、光る所（_glow）はしっかり光らせる
+        const src = geo.attributes.color_1; // RGBA（0〜65535）→ 頂点の色の材質は RGB の 3 つで読む
+        const rgb = new Float32Array(src.count * 3);
+        for (let i = 0; i < src.count; i++) {
+          rgb[i * 3] = src.getX(i);
+          rgb[i * 3 + 1] = src.getY(i);
+          rgb[i * 3 + 2] = src.getZ(i);
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+        geo.deleteAttribute('color_1');
+        const lit = mesh.name.endsWith('_glow');
+        mats = vertexColorMat(lit ? 3.4 : 1.1, glowOf(name), { ...flags, caustic: !lit && flags.caustic });
       } else if (/^C0[12]/.test(base) && mesh.material.name === '全面のLED・文字なし波形') {
         mats = ledMaterial(ecoTime, { calm: base.startsWith('C02') }); // 全面LED：波の模様が流れる（段々のオフィスはひかえめに）
       } else {
@@ -2449,6 +2467,7 @@ function buildDecor(group, fronts, mobile) {
     const yaw = Math.atan2(f.nx, f.nz); // ローカルの +z が通りの向き
     for (const sl of f.slots) {
       if (!sl.h || sl.h < 3) continue;
+      if (sl.name[0] === 'D') continue; // 細かいネオンのビルは、自分の電飾があるので飾りを足さない
       const w = sl.w;
       const d = sl.d;
       const M = SHAPE[sl.name];
