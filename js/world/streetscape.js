@@ -29,9 +29,11 @@ import { genreOfArea, FACILITIES } from './landmarks.js';
 import { addNeon } from './neonfield.js';
 import { repaintSigns } from './signRepaint.js';
 import { fillSign, measureSign } from './signFont.js'; // 看板の文字は Illustrator の書体（ADSかざぐるま）で
+import { KAN_LOOK, dressKanraku, roofScreen, screenMaterial, bulbMaterial } from './kanraku.js'; // 歓楽街だけの光る飾り（電光掲示板・ネオンの柱・電球の列）
 import { CROSSING, crossingFree, crossingNear, crossingArea, applyCrossingGround, crossingLights, ledMaterial, addHotGlow } from './crossing.js'; // 歓楽街の入口のネオン交差点
 
 const loader = new GLTFLoader();
+const NOKAN = typeof location !== 'undefined' && /[?&]nokan\b/.test(location.search); // 見くらべ用：?nokan で歓楽街の光る飾りを出さない
 let MOBILE = false; // スマホ：建物の光の模様は省く（軽く）
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -2185,7 +2187,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
 // =============================================================
 const DECOR = {
   // corner：角のネオン、band：屋上のふちのネオン、stripe：階ごとの横じま、board：屋上の看板、roof：屋上に何か置く
-  kanraku: { corner: 0.9, band: 0.75, stripe: 0.35, board: 0.55, roof: 0.7, halo: 1, zig: 0.3, cols: ['#ff3a8a', '#ff2a4a', '#ffc23a', '#ff6ad8', '#b84aff', '#3ae0ff'] }, // 歓楽街：ネオンだらけ（2026-12-14）
+  kanraku: { corner: 0.9, band: 0.75, stripe: 0.35, board: 0.75, roof: 0.85, halo: 1, zig: 0.3, cols: ['#ff3a8a', '#ff2a4a', '#ffc23a', '#ff6ad8', '#b84aff', '#3ae0ff'] }, // 歓楽街：ネオンだらけ（2026-12-14）
   ongaku: { corner: 0.65, band: 0.45, stripe: 0.3, board: 0.35, roof: 0.6, halo: 0.7, zig: 0.12, cols: ['#3a6aff', '#9b3bff', '#2bd6ff', '#ff2bd6'] },
   shogyo: { corner: 0.2, band: 0.35, stripe: 0.1, board: 0.25, roof: 0.65, cols: ['#e8fbff', '#7fe0ff', '#9dffb8', '#ffe07a'] },
   jutaku: { corner: 0.05, band: 0.08, stripe: 0.0, board: 0.05, roof: 0.8, cols: ['#ffd27a', '#ffb060', '#9dffb8'] },
@@ -2402,7 +2404,7 @@ function buildDecor(group, fronts, mobile) {
   const cells = new Map(); // key → { solid: [], glow: [] }
   const cellOf = (x, z) => {
     const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
-    if (!cells.has(k)) cells.set(k, { solid: [], glow: [], board: [], halo: [] });
+    if (!cells.has(k)) cells.set(k, { solid: [], glow: [], board: [], halo: [], screen: [], bulb: [] });
     return cells.get(k);
   };
   const col = new THREE.Color();
@@ -2466,6 +2468,9 @@ function buildDecor(group, fronts, mobile) {
         if (W.cover < cover || W.spread > spread) return null;
         return d / 2 - W.inset + 0.06;
       };
+      // 歓楽街だけ：電光掲示板・ネオンの柱・ひし形・電球の列・足もとの光・ちょうちん（kanraku.js）
+      const KL = zone === 'kanraku' && !mobile && !NOKAN ? KAN_LOOK[f.area?.id] : null;
+      const kanUsed = KL ? dressKanraku({ L: KL, sl, w, h, faceZ, place, C, cx, cz, yaw, dr, tint, halo, lights, mid }) : false;
       // 角のネオン（縦）：壁の角に、屋上のふちまで。角の壁がまっすぐ続いているときだけ
       if (dr() < D.corner) {
         const c = neon();
@@ -2484,7 +2489,7 @@ function buildDecor(group, fronts, mobile) {
         }
       }
       // 壁のまん中を、ネオン管がジグザグに上る（歓楽街・音楽街）
-      if (D.zig && h > 10 && w > 5 && dr() < D.zig) {
+      if (D.zig && !kanUsed && h > 10 && w > 5 && dr() < D.zig) {
         const c = neon();
         const zw = Math.min(w * 0.5, 4);
         const step = 2.4;
@@ -2514,7 +2519,7 @@ function buildDecor(group, fronts, mobile) {
         }
       }
       // 階ごとの横じま：その高さの壁がまっすぐなところだけ
-      if (h > 9 && dr() < D.stripe) {
+      if (h > 9 && !kanUsed && dr() < D.stripe) {
         const c = neon();
         for (let y = 6.5; y < h - 1; y += 3.2) {
           const z = faceZ(-(w / 2 - 0.4), w / 2 - 0.4, y - 0.2, y + 0.2, 0.9, 0.2);
@@ -2526,10 +2531,11 @@ function buildDecor(group, fronts, mobile) {
       // 屋上：平らな屋上の上にだけ置く（塔の先・すき間の上に浮かせない）
       if (dr() < D.roof) {
         const k = dr();
-        if (k < D.board && w > 4 && h < 40) {
+        if (k < D.board && w > 4 && h < 40 && !sl.ledFacade) {
           // 屋上の看板：脚と、光る板と、ネオンのふち（通りに向ける）。脚の下が両方とも平らな屋上のときだけ
-          const bw = Math.min(w * 0.8, 7);
-          const bh = 1.6 + dr() * 1.6;
+          const led = KL && dr() < KL.roofLED; // 歓楽街：屋上の電光掲示板（大きめ）
+          const bw = led ? Math.min(w * 0.95, 12) : Math.min(w * 0.8, 7);
+          const bh = led ? 3 + dr() * 3.5 : 1.6 + dr() * 1.6; // 歓楽街の屋上の電光掲示板は大きく
           const c = neon();
           const zb = front - 1.0; // 正面の壁から 1m 内側（屋上の上）
           // 看板の下が全部、平らな屋上のときだけ（前のふち・うしろ・両はし・まん中）
@@ -2551,6 +2557,13 @@ function buildDecor(group, fronts, mobile) {
             }
             place(C.solid, tint(new THREE.BoxGeometry(bw, 0.14, 0.14), metal), cx, cz, yaw, 0, ry + LEG, zb - 0.12);
             place(C.solid, tint(new THREE.BoxGeometry(bw, bh, 0.12), dark), cx, cz, yaw, 0, ry + LEG + bh / 2, zb - 0.07);
+            if (led) {
+              const S = roofScreen(KL, dr, bw - 0.3, bh - 0.3);
+              place(C.screen, S.geo, cx, cz, yaw, 0, ry + LEG + bh / 2, zb);
+              c.set(S.color);
+              const wp = new THREE.Vector3(0, 0, zb + 2).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+              lights.push({ x: cx + wp.x, z: cz + wp.z, color: c.clone(), k: 0.7, r: 9 });
+            }
             // 板：看板の絵の1マスを貼る（生活圏の文字）
             const words = atlas.list.filter((e) => e.zone === zone);
             const E = words[Math.floor(dr() * words.length)] || atlas.list[0];
@@ -2560,8 +2573,8 @@ function buildDecor(group, fronts, mobile) {
             const rv = Math.floor(E.cell / atlas.C);
             for (let i = 0; i < uv.count; i++) uv.setXY(i, cu + uv.getX(i) / atlas.C, 1 - (rv + 1 - uv.getY(i)) / atlas.rows);
             pg.deleteAttribute('normal');
-            place(C.board, pg.toNonIndexed(), cx, cz, yaw, 0, ry + LEG + bh / 2, zb);
-            c.set(E.color);
+            if (!led) place(C.board, pg.toNonIndexed(), cx, cz, yaw, 0, ry + LEG + bh / 2, zb);
+            if (!led) c.set(E.color);
             for (const [gw, gh, gx, gy] of [[bw, 0.08, 0, bh / 2], [bw, 0.08, 0, -bh / 2], [0.08, bh, bw / 2, 0], [0.08, bh, -bw / 2, 0]]) place(C.glow, tint(new THREE.BoxGeometry(gw, gh, 0.08), c, 2.4), cx, cz, yaw, gx, ry + LEG + bh / 2 + gy, zb + 0.04);
           }
         } else if (k < 0.55) {
@@ -2604,6 +2617,8 @@ function buildDecor(group, fronts, mobile) {
   }
   const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#1a2028' });
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+  const screenMat = screenMaterial(ecoTime); // 歓楽街の電光掲示板（動く絵）
+  const bulbMat = bulbMaterial(ecoTime); // 歓楽街の電球（順番に点く）
   const boardMat = new THREE.MeshBasicMaterial({ map: atlas.tex, toneMapped: false, side: THREE.DoubleSide, color: new THREE.Color(1.7, 1.7, 1.7) });
   // にじむ光：まん中が明るく、ふちへなめらかに消える絵（横向き）
   const hc = document.createElement('canvas');
@@ -2633,7 +2648,7 @@ function buildDecor(group, fronts, mobile) {
   };
   let draws = 0;
   for (const C of cells.values()) {
-    for (const [list, mat] of [[C.solid, solidMat], [C.glow, glowMat], [C.board, boardMat], [C.halo, haloMat]]) {
+    for (const [list, mat] of [[C.solid, solidMat], [C.glow, glowMat], [C.board, boardMat], [C.halo, haloMat], [C.screen, screenMat], [C.bulb, bulbMat]]) {
       if (!list.length) continue;
       const g = mergeGeometries(list.map((x) => (x.index ? x.toNonIndexed() : x)));
       if (!g) continue;

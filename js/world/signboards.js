@@ -373,7 +373,8 @@ export async function buildSignboards(scene, { mobile = false } = {}) {
       const at = (along, out, y) => c3.set(f.x + T3.x * along + n3.x * (out + wallOut), y, f.z + T3.z * along + n3.z * (out + wallOut));
       // 1) 1階の上の、店の看板（横長）＋足もとの光
       // 1階にひさし・店の看板が付いているビル（壁が 0.4m 以上引っこんでいる）は、店の看板を重ねない
-      const busy = (a0, a1, y0, y1) => !!sl.busy?.(a0, a1, y0, y1); // 模型にもともと付いている看板・ひさしと重なるか
+      // 模型にもともと付いている看板・ひさし、歓楽街の電光掲示板・ネオンの柱（kanraku.js の sl.kan）と重なるか
+      const busy = (a0, a1, y0, y1) => !!sl.busy?.(a0, a1, y0, y1) || !!sl.kan?.some((k) => Math.max(a0, a1) > k.a0 && Math.min(a0, a1) < k.a1 && y1 > k.y0 && y0 < k.y1);
       if (w > 2 && (sl.inset || 0) < 0.4 && r() < D.fascia) {
         const d = pick(set.f);
         const fw = Math.min(w - 0.5, d.aspect * 0.75);
