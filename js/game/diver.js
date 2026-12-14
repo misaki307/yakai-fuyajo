@@ -63,6 +63,26 @@ export class Diver {
       };
       o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
     });
+    // 色：ピンクをやめて黄色に（2026-12-15）。体・バイザーの顔・タンクのクラゲの絵を差しかえる（絵は tools/diver_yellow.py で作る）
+    const swaps = [
+      [(m) => m.map && !/Visor|Tank/.test(m.name), 'diver_body_yellow.jpg'],
+      [(m) => /Visor/.test(m.name), 'diver_visor_yellow.png'],
+      [(m) => /jellyfish/.test(m.name), 'diver_tank_yellow.png'],
+    ];
+    await Promise.all(
+      swaps.map(async ([is, file]) => {
+        const m = [...mats.values()].find((x) => x.map && is(x));
+        if (!m) return;
+        const src = m.map;
+        const tex = await new THREE.TextureLoader().loadAsync('models/diver/' + file).catch(() => null);
+        if (!tex) return;
+        for (const k of ['flipY', 'colorSpace', 'wrapS', 'wrapT', 'anisotropy', 'magFilter', 'minFilter', 'generateMipmaps']) tex[k] = src[k];
+        m.map = tex;
+        m.emissiveMap = tex;
+        m.needsUpdate = true;
+        src.dispose();
+      }),
+    );
     // バイザーの表情とタンクのクラゲは、横に並んだコマの1つだけを見せる
     for (const m of mats.values()) {
       const frames = /Visor/.test(m.name) ? 6 : /jellyfish/.test(m.name) ? 8 : 0;
