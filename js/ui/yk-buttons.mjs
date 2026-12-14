@@ -15,7 +15,10 @@ const paths={
  close:'<path d="M5 5l14 14M19 5L5 19"/>',
  interact:'<path d="M12 20c-1-.8-9-5.5-9-11a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 5.5-8 10.2-9 11z"/>',
  feed:'<path d="M3 14c5-7 11-7 15-2l3-3v8l-3-3c-4 5-10 5-15 0z"/><circle cx="8" cy="13" r="1" fill="currentColor"/>',
- pin:'<path d="M12 21s7-8 7-12a7 7 0 0 0-14 0c0 4 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>'
+ discover:'<path d="M12 2l2.2 6.6H21l-5.5 4 2.1 6.6L12 15.2l-5.6 4 2.1-6.6L3 8.6h6.8z"/>',
+ photo:'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
+ pin:'<path d="M12 21s7-8 7-12a7 7 0 0 0-14 0c0 4 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+ help:'<path d="M7 8h10c3 0 4.5 3 5 7 .4 3-2 4-3.5 2.4L16 15H8l-2.5 2.4C4 19 1.6 18 2 15c.5-4 2-7 5-7z"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".8" fill="currentColor"/><circle cx="18" cy="13" r=".8" fill="currentColor"/>'
 };
 export const BUTTONS={
  map:{label:'マップ',sub:'MAP',key:'M'},book:{label:'図鑑',sub:'LOG',key:'J'},areas:{label:'エリア',sub:'AREA'},
@@ -23,7 +26,7 @@ export const BUTTONS={
  back:{label:'戻る',sub:'BACK'},home:{label:'広場へ',sub:'RETURN'},sound:{label:'音量',sub:'SOUND',kind:'compact'},
  muted:{label:'消音',sub:'MUTED',kind:'compact'},auto:{label:'自動観察',sub:'AUTO',kind:'compact'},pause:{label:'自動観察を終了',sub:'STOP',kind:'compact'},
  fullscreen:{label:'全画面',sub:'FULL',kind:'compact'},settings:{label:'設定',sub:'SETTINGS',kind:'compact'},
- close:{label:'閉じる',sub:'CLOSE',kind:'compact'},interact:{label:'なでる',sub:'TOUCH',kind:'quiet'},feed:{label:'餌をあげる',sub:'FEED',kind:'quiet'},pin:{label:'目的地にする',sub:'NAVIGATE',kind:'primary'}
+ close:{label:'閉じる',sub:'CLOSE',kind:'compact'},interact:{label:'なでる',sub:'TOUCH',kind:'quiet'},feed:{label:'餌をあげる',sub:'FEED',kind:'quiet'},discover:{label:'発見する',sub:'DISCOVER',key:'E',kind:'primary'},photo:{label:'撮影',sub:'PHOTO',key:'C'},pin:{label:'目的地にする',sub:'NAVIGATE',kind:'primary'},help:{label:'操作',sub:'GUIDE',key:'H',kind:'compact'}
 };
 export function icon(name){
  const el=document.createElement('span');el.className='yk-icon';el.setAttribute('aria-hidden','true');

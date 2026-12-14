@@ -27,14 +27,14 @@ export const BUILDS = [
 ];
 // 性格：動き方（速さ・立ち止まる長さ・自分に寄ってくる／逃げる）と、話すこと
 export const TRAITS = [
-  { id: 'calm', label: 'のんびり', speed: 0.7, wait: 1.8, lines: ['ゆっくりでいいじゃない……夜は長いんだし。', 'この街の潮は、ゆるくて好き。'] },
-  { id: 'hasty', label: 'せっかち', speed: 1.45, wait: 0.4, lines: ['急いでるんだ、またね！', 'あっちのネオン、もうすぐ消えちゃう！'] },
-  { id: 'friendly', label: '人なつこい', speed: 1, wait: 1, approach: true, lines: ['こんばんは！　今夜もいい潮だね。', 'ねえねえ、どこから来たの？'] },
-  { id: 'shy', label: 'こわがり', speed: 1.05, wait: 1.2, flee: true, lines: ['……（じっとこっちを見ている）', 'び、びっくりした……。'] },
-  { id: 'curious', label: '好奇心旺盛', speed: 1.15, wait: 0.8, approach: true, lines: ['それ、なに？　見せて見せて！', 'その泡、どうやって出してるの？'] },
-  { id: 'sleepy', label: 'ねぼすけ', speed: 0.6, wait: 2.6, lines: ['ふぁ……まだ夜？', 'あと5分だけ……。'] },
-  { id: 'show', label: '目立ちたがり', speed: 1, wait: 1, lines: ['見て見て、この模様！', 'ネオンの下がいちばん映えるんだ。'] },
-  { id: 'gourmet', label: 'くいしんぼう', speed: 0.9, wait: 1.4, lines: ['おなかすいた……なにか持ってない？', 'あの屋台、今夜もやってるかな。'] },
+  { id: 'calm', label: 'のんびり', speed: 0.7, wait: 1.8 },
+  { id: 'hasty', label: 'せっかち', speed: 1.45, wait: 0.4 },
+  { id: 'friendly', label: '人なつこい', speed: 1, wait: 1, approach: true },
+  { id: 'shy', label: 'こわがり', speed: 1.05, wait: 1.2, flee: true },
+  { id: 'curious', label: '好奇心旺盛', speed: 1.15, wait: 0.8, approach: true },
+  { id: 'sleepy', label: 'ねぼすけ', speed: 0.6, wait: 2.6 },
+  { id: 'show', label: '目立ちたがり', speed: 1, wait: 1 },
+  { id: 'gourmet', label: 'くいしんぼう', speed: 0.9, wait: 1.4 },
 ];
 export const RARITY = {
   common: { id: 'common', label: 'ふつう', mark: '', w: 0.78 },
@@ -166,7 +166,6 @@ export function makeResident(sp, j) {
     color: main,
     colorLabel: rareKind ? rareKind.label : `${colorName(main)}${look.pattern && look.pattern !== 'none' ? `・${PATTERNS[look.pattern]}` : ''}`,
     homeLabel: homeArea ? homeArea.name : '',
-    lines: [...trait.lines, ...(sp.lines?.greet || []).slice(0, 1)],
   };
 }
 

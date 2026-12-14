@@ -7,7 +7,8 @@
 //  - yaw:   GLBの正面が進む向きとずれていたら回す（ラジアン）。
 //  - clips: 空 {} のとき → GLBの中の動きを全部まとめて1本のループとして流す。
 //           Blenderで「Idle」「Swim」など動きを分けたら名前を対応づける。
-//  - 文章（personality / lines / notes）は仮のテキスト。自由に書き換えてOK。
+//  - 文章（personality / notes）は仮のテキスト。自由に書き換えてOK。
+//  - 生き物は喋らない：セリフ（lines）は持たない（2026-12-15 に全部消した）。気持ちは頭の上のマークと動き・説明の文で
 // =============================================================
 
 // 小さな生き物の種類の名前（エサの「誘引対象」の説明に使う）
@@ -80,15 +81,6 @@ const SPECIES = [
     dislikes: ['jiro'],
     petTolerance: 12,
     personality: 'フリルを揺らして相手の気を引く。誰にでも優しいが本心は見せない。',
-    lines: {
-      greet: ['いらっしゃいませ〜♡', 'はじめまして？'],
-      talk: ['フリル、かわいいでしょ？', '指名してくれたら嬉しいな〜', 'ここだけの話ね……'],
-      fed_like: ['え、シャンパン！？　ありがと〜！'],
-      fed_dislike: ['ごめんね、揚げ物はちょっと……'],
-      pet: ['くすぐったい〜'],
-      angry: ['……お触りは禁止です。'],
-      sleepy: ['アフター無理……'],
-    },
     // たまり場ですること（act。場所は js/world/stage.js の SPOTS）：dj / guard / orbit / sway / sweep / drunk / taxi / rock / sing / loiter / smoke / serve / stream / hop / guitar / cruise / study。chance = ひと休みのたびに広場へ行く確率
     hangout: { act: 'sway', chance: 0.5, time: [25, 50], label: 'ソファの横で客を待っている' },
     notes: { pet_happy: '撫でられるとフリルを大きく揺らす。', hangout: 'CLUB ROUGEの手前の席の横で、入ってくる人に向かってフリルを揺らしている。' },
@@ -113,15 +105,6 @@ const SPECIES = [
     dislikes: ['tequila'],
     petTolerance: 3,
     personality: '入って3日目の新人。驚くとすぐ殻（制服）に引きこもる。',
-    lines: {
-      greet: ['い、いらっしゃいませっ！', 'あっ、お、お疲れさまです！'],
-      talk: ['レジ打ち、まだ慣れなくて……', 'からあげ、揚げたてです！', '店長には内緒でお願いします……'],
-      fed_like: ['廃棄じゃないやつだ……！'],
-      fed_dislike: ['み、未成年なので……'],
-      pet: ['ひゃっ……！'],
-      angry: ['（殻にこもってしまった）'],
-      sleepy: ['夜勤明け……'],
-    },
     // たまり場ですること（act。場所は js/world/stage.js の SPOTS）：dj / guard / orbit / sway / sweep / drunk / taxi / rock / sing / loiter / smoke / serve / stream / hop / guitar / cruise / study。chance = ひと休みのたびに広場へ行く確率
     hangout: { act: 'sweep', chance: 0.5, time: [25, 50], label: 'NIGHT MART の通路を掃除している' },
     notes: { pet_angry: '警戒すると殻に引きこもる。', hangout: 'NIGHT MART の通路を行ったり来たり掃いて、端に着くたびにお辞儀する。' },
@@ -145,15 +128,6 @@ const SPECIES = [
     dislikes: ['coffee'],
     petTolerance: 7,
     personality: '大きいほうのハサミでスクラッチする。演奏が始まると周りの生き物が集まってくる。',
-    lines: {
-      greet: ['Yo。', 'フロア、温まってるよ。'],
-      talk: ['このハサミ、片方だけデカいのは仕様。', '次の曲で上げるから。', '朝までノンストップ。'],
-      fed_like: ['エナジー補給、サンキュ。'],
-      fed_dislike: ['DJブースは飲食禁止。'],
-      pet: ['ヘッドホン、ずらさないで。'],
-      angry: ['音、止めんなよ。'],
-      sleepy: ['……クローズ。'],
-    },
     // たまり場ですること（act。場所は js/world/stage.js の SPOTS）：dj / guard / orbit / sway / sweep / drunk / taxi / rock / sing / loiter / smoke / serve / stream / hop / guitar / cruise / study。chance = ひと休みのたびに広場へ行く確率
     hangout: { act: 'dj', chance: 0.95, time: [120, 240], start: 1, label: 'DJブースで回している' }, // ほとんどずっとブースにいる
     notes: { hangout: 'クラブ ABYSS のDJブースで、ハサミを振ってノっている。' },
@@ -177,15 +151,6 @@ const SPECIES = [
     dislikes: ['parfait'],
     petTolerance: 5,
     personality: '音楽街のクラブ ABYSS の入口を守る。パンチは銃弾並みの速さだが、ふだんは静か。',
-    lines: {
-      greet: ['身分証。', '……通っていい。'],
-      talk: ['中で揉め事は起こすな。', 'サングラスは外さない主義だ。', '昔は路地裏にいた。'],
-      fed_like: ['……いただこう。'],
-      fed_dislike: ['勤務中だ。'],
-      pet: ['……。'],
-      angry: ['（パンチの構え）'],
-      sleepy: ['……交代の時間だ。'],
-    },
     // たまり場ですること（act。場所は js/world/stage.js の SPOTS）：dj / guard / orbit / sway / sweep / drunk / taxi / rock / sing / loiter / smoke / serve / stream / hop / guitar / cruise / study。chance = ひと休みのたびに広場へ行く確率
     hangout: { act: 'guard', chance: 0.6, time: [30, 60], label: 'クラブ ABYSS の入口に立っている' },
     notes: { hangout: 'クラブ ABYSS の入口のロープの横に立って見張り、ときどき空中にパンチを打つ。' },
@@ -209,15 +174,6 @@ const SPECIES = [
     dislikes: ['chips'],
     petTolerance: 10,
     personality: '体の色を変えて相手を口説く。営業トークが止まらない。',
-    lines: {
-      greet: ['姫、来てくれたんだ。', 'え、初めまして？　運命じゃん。'],
-      talk: ['今日いちばん会いたかった。', 'このあと時間ある？', '俺、ナンバーワンになるから見てて。'],
-      fed_like: ['シャンパンいただきました〜！'],
-      fed_dislike: ['え、それ俺に？　……ありがと。'],
-      pet: ['手、あったかいね。'],
-      angry: ['ちょ、髪型崩れるって。'],
-      sleepy: ['アフター行けない……'],
-    },
     // たまり場ですること（act。場所は js/world/stage.js の SPOTS）：dj / guard / orbit / sway / sweep / drunk / taxi / rock / sing / loiter / smoke / serve / stream / hop / guitar / cruise / study。chance = ひと休みのたびに広場へ行く確率
     hangout: { act: 'orbit', chance: 0.85, time: [40, 80], label: 'シャンパンタワーを回っている' },
     notes: { fed_like: 'シャンパンを出されると体の色が変わる。', hangout: 'シャンパンタワーのまわりを泳ぎ、ときどき止まってポーズを決める。' },
@@ -241,15 +197,6 @@ const SPECIES = [
     dislikes: ['energy'],
     petTolerance: 15,
     personality: '8本の腕をゆっくり動かす。3時半を過ぎると路地裏で寝てしまう。',
-    lines: {
-      greet: ['お〜、にいちゃん、ねえちゃん！', 'もう一軒いこ〜'],
-      talk: ['終電？　とっくにないよ〜', 'うち、どっちだっけ……', 'タクシー……タクシーどこ……'],
-      fed_like: ['しめはこれだよね〜'],
-      fed_dislike: ['もう飲めない……'],
-      pet: ['えへへ〜'],
-      angry: ['……うっぷ'],
-      sleepy: ['zzz……'],
-    },
     // たまり場ですること（act。場所は js/world/stage.js の SPOTS）：dj / guard / orbit / sway / sweep / drunk / taxi / rock / sing / loiter / smoke / serve / stream / hop / guitar / cruise / study。chance = ひと休みのたびに広場へ行く確率
     hangout: { act: 'drunk', chance: 0.6, time: [30, 60], label: '自販機の前で酔いつぶれている' },
     notes: { sleep: '3時半を過ぎると路地裏で眠ってしまう。', hangout: '路地を千鳥足で歩き、自販機の前で横になって寝てしまう。' },
@@ -273,15 +220,6 @@ const SPECIES = [
     dislikes: ['energy'],
     petTolerance: 9,
     personality: '路地のスナック花月を何十年も続けているママ。煙管をくゆらせ、酔いつぶれた子の面倒も見る。',
-    lines: {
-      greet: ['あら、いらっしゃい。', '見ない顔ね。座んなさい。'],
-      talk: ['生きた化石？　年齢不詳って言いなさい。', 'この街のことなら、だいたい見てきたわよ。', 'タコちゃん、また寝てるわね……'],
-      fed_like: ['気が利くじゃない。'],
-      fed_dislike: ['うちはそういう店じゃないの。'],
-      pet: ['あらあら。'],
-      angry: ['……ツケにしとくわよ。'],
-      sleepy: ['看板にするわね……'],
-    },
     hangout: { act: 'smoke', chance: 0.6, time: [30, 60], label: 'カウンターの中で一服している' },
     notes: { hangout: 'スナック花月のカウンターの中で煙をくゆらせ、入ってきた客に声をかける。' },
     model: 'models/coelacanth.glb',
@@ -304,15 +242,6 @@ const SPECIES = [
     dislikes: ['chips'],
     petTolerance: 20,
     personality: 'カラオケ 深夜歌館の常連。マイクを握ると離さない。カチカチと響く声は何キロ先まで届く。',
-    lines: {
-      greet: ['お、一緒に歌う？', '次、オレの番ね！'],
-      talk: ['十八番、聴いてく？', 'マッコウクジラはね、カチカチ鳴いて仲間と話すの。', 'あと一曲だけ！　あと一曲だけ！'],
-      fed_like: ['ノド潤った〜！'],
-      fed_dislike: ['歌う前はちょっと……'],
-      pet: ['ビブラート出ちゃう〜'],
-      angry: ['マイク取らないで！'],
-      sleepy: ['声、枯れた……'],
-    },
     giant: true, // 本物の大きさの巨大な子：道や店には入らず、ビルより高いところを回る（creature.js の giant）
     hangout: { act: 'serenade', chance: 1, time: [60, 120], label: 'カラオケ 深夜歌館の上を、うたいながらゆっくり回っている' },
     notes: { hangout: 'カラオケ 深夜歌館の上の海を、大きな輪を描いて回る。ときどき体をそらせて、低い声でうたう。' },
@@ -336,15 +265,6 @@ const SPECIES = [
     dislikes: ['fruit'],
     petTolerance: 4,
     personality: 'サメのフードをかぶったワニ。ライブ帰りにコンビニ前でたむろする。見た目より人懐っこい。',
-    lines: {
-      greet: ['……あ？', 'なに見てんだよ。'],
-      talk: ['シロワニってサメなんだよ。ワニじゃねえ。', '今度ライブ来いよ。', 'からあげ、半分やるよ。'],
-      fed_like: ['……サンキュ。'],
-      fed_dislike: ['オレ肉食なんだけど。'],
-      pet: ['フード触んな。……まあいいけど。'],
-      angry: ['ガルルル……'],
-      sleepy: ['リハ早えんだよな……'],
-    },
     hangout: { act: 'loiter', chance: 0.6, time: [30, 60], label: '駐車場でたむろしている' },
     notes: { hangout: '駐車場の車の上でだらっと浮かび、近づくとこちらをにらむ。' },
     model: 'models/punk_shark.glb',
@@ -367,15 +287,6 @@ const SPECIES = [
     dislikes: ['tequila'],
     petTolerance: 10,
     personality: '甲羅がタクシー。ゆっくりだけど道は誰より詳しい。終電を逃した生き物を家まで運ぶ。',
-    lines: {
-      greet: ['どちらまで？', '空車ですよ。'],
-      talk: ['この街は、海に沈む前から走ってます。', '近道？　ありますよ。', '深夜料金、ちょっとだけ高くなります。'],
-      fed_like: ['休憩にちょうどいい。'],
-      fed_dislike: ['運転中なんで。'],
-      pet: ['甲羅、ワックスかけたばかりで。'],
-      angry: ['……回送にします。'],
-      sleepy: ['今日はもう上がり……'],
-    },
     hangout: { act: 'taxi', chance: 0.6, time: [35, 70], label: '乗り場で客を待っている' },
     notes: { hangout: '乗り場の先頭で客を待ち、ときどき大通りの端まで流して戻ってくる。' },
     model: 'models/taxi_turtle.glb',
@@ -398,15 +309,6 @@ const SPECIES = [
     dislikes: ['tequila'],
     petTolerance: 6,
     personality: 'しっぽでベビーカーを押している。子どもたちがやっと寝たので、起こさないよう小声で話す。',
-    lines: {
-      greet: ['しーっ……やっと寝たとこなの。', 'こんばんは。（小声）'],
-      talk: ['タクシー、なかなか来ないわね……', 'この子たち、さっきまで大泣きで。', '髪？　カーラー巻いたまま出てきちゃった。'],
-      fed_like: ['ありがとう、何も食べてなかったの。'],
-      fed_dislike: ['子どもの前だから……'],
-      pet: ['ふふ、私まで寝ちゃいそう。'],
-      angry: ['起きちゃうでしょ……！'],
-      sleepy: ['……（ベビーカーにもたれて寝ている）'],
-    },
     hangout: { act: 'rock', chance: 0.6, time: [35, 70], label: 'タクシーを待ちながら子どもをあやしている' },
     notes: { hangout: '「TAXIのりば」の柱の横でベビーカーを前後にゆらし、ときどきため息をつく。' },
     model: 'models/seahorse.glb',
@@ -429,15 +331,6 @@ const SPECIES = [
     dislikes: ['burger'],
     petTolerance: 8,
     personality: 'BAR Nocturne のマスター。グラスを鼻先にのせて運べる元ショー出身。常連の好みは全部おぼえている。',
-    lines: {
-      greet: ['いらっしゃいませ。お飲み物は？', 'いつもので？'],
-      talk: ['グラス、落としたことないんですよ。', '昔は水族館でショーに出てました。', '今夜は静かな曲にしましょうか。'],
-      fed_like: ['お客様から？　光栄です。'],
-      fed_dislike: ['カウンターは揚げ物NGで……'],
-      pet: ['オウッ。……失礼しました。'],
-      angry: ['グラスがこぼれます！'],
-      sleepy: ['ラストオーダーです……'],
-    },
     hangout: { act: 'serve', spot: 'bartend', chance: 1, time: [90, 160], label: 'バー Nocturne のカウンターの中にいる' },
     notes: { hangout: 'カウンターの中を右へ左へ行き来して、止まるたびに客へ会釈する。' },
     model: 'models/sealion.glb',
@@ -460,15 +353,6 @@ const SPECIES = [
     dislikes: ['coffee'],
     petTolerance: 7,
     personality: '仰向けに浮かんだまま朝までゲーム配信。コーラとポテチはコンビニで調達。リアクションが大きい。',
-    lines: {
-      greet: ['あ、いま配信中なんで映っちゃいますよ〜', 'どうも〜！　コメントありがとう〜'],
-      talk: ['うわっ、今の見た！？', 'ここ、Wi-Fi弱いんだよな……', '同接、あと3人で100人！'],
-      fed_like: ['差し入れきた〜！　スパチャより嬉しい！'],
-      fed_dislike: ['配信中は飲まない派で……'],
-      pet: ['ちょ、手元ブレる！'],
-      angry: ['いま大事なとこだから！！'],
-      sleepy: ['……寝落ち配信になってる……'],
-    },
     hangout: { act: 'stream', chance: 0.6, time: [35, 70], label: '配信部屋で配信している' },
     notes: { hangout: '住宅街のマンションの配信部屋で、ゲーミングチェアに浮かんでゲーム配信。ときどき大声でリアクションする。' },
     model: 'models/otter.glb',
@@ -491,15 +375,6 @@ const SPECIES = [
     dislikes: ['jiro'],
     petTolerance: 9,
     personality: 'ハートのストローのパフェを運ぶメイド。ぴょんと跳ねるたびにフリルが揺れる。色は派手だけど毒はない（たぶん）。商業街、コンビニの向かいのコンカフェ「Lily Drop」で働いている。',
-    lines: {
-      greet: ['おかえりなさいませ、ご主人さま♡', 'おかえりなさいませ〜！'],
-      talk: ['おいしくな〜れ、萌え萌えきゅん♡', 'パフェ、溶けちゃう前にどうぞ！', 'この色？　天然です♡'],
-      fed_like: ['きゃっ、ご主人さまからのプレゼント！'],
-      fed_dislike: ['メイドは揚げ物NGなんです〜'],
-      pet: ['ケロッ♡'],
-      angry: ['お触りは別料金です！'],
-      sleepy: ['お見送りの時間です……'],
-    },
     hangout: { act: 'hop', chance: 0.6, time: [35, 70], label: 'Lily Drop のテーブルを回ってパフェを運んでいる' },
     notes: { hangout: 'コンカフェ Lily Drop のテーブルとカウンターを順にぴょんぴょん跳ねて回り、止まるたびに客席を向く。' },
     model: 'models/maid_frog.glb',
@@ -522,15 +397,6 @@ const SPECIES = [
     dislikes: ['fruit'],
     petTolerance: 5,
     personality: '黄色い冠羽を逆立てたギタリスト。DJブースの横で勝手にギターを鳴らす。陸ではよちよち、ステージでは別人。',
-    lines: {
-      greet: ['イェー！', 'ロックしてるか！'],
-      talk: ['次の曲、速いぞ！', 'この髪？　生まれつきだ。', 'アンプ、もっと上げてくれ！'],
-      fed_like: ['ロックな差し入れだぜ！'],
-      fed_dislike: ['おにぎりはライブ後に食う。'],
-      pet: ['冠羽はさわるな、セットが崩れる。'],
-      angry: ['ギター振り回すぞ！'],
-      sleepy: ['アンコールは……明日……'],
-    },
     hangout: { act: 'guitar', chance: 0.6, time: [35, 70], label: 'ステージでギターを弾いている' },
     notes: { hangout: '野外ステージのDJブースの横でギターをかき鳴らし、ときどきジャンプする。' },
     model: 'models/penguin.glb',
@@ -553,15 +419,6 @@ const SPECIES = [
     dislikes: ['parfait'],
     petTolerance: 8,
     personality: '電飾ぎらぎらのデコトラ。止まると息ができないので、ひと晩じゅう高速道路を行ったり来たりしている。',
-    lines: {
-      greet: ['おう、乗ってくか！', 'どいたどいた〜！'],
-      talk: ['止まったら死んじまうんだ、マグロだからな。', 'この電飾、ぜんぶ自腹よ。', '築地の頃からこの道を走ってる。'],
-      fed_like: ['これがいちばんの燃料よ！'],
-      fed_dislike: ['運転中は飲まねえ！'],
-      pet: ['荷台の絵、いいだろ？'],
-      angry: ['クラクション鳴らすぞ！'],
-      sleepy: ['……仮眠……（でも泳いでいる）'],
-    },
     hangout: { act: 'cruise', chance: 0.6, time: [35, 70], label: '高速道路を流している' },
     notes: { hangout: '線路ぞいの高速道路を上り・下りで行ったり来たりして、ときどき止まってひと休みする。' },
     model: 'models/tuna_truck.glb',
@@ -584,15 +441,6 @@ const SPECIES = [
     dislikes: ['tequila'],
     petTolerance: 6,
     personality: 'ヘッドホンをして、締め切り前の課題をノートパソコンで作っている。ときどき寝落ちして、はっと起きる。',
-    lines: {
-      greet: ['あ……どうも。（ヘッドホンをずらす）', '締め切り、朝9時なんです……'],
-      talk: ['この殻の模様、黄金比なんですよ。', 'デッサンより3Dのほうが好きで。', 'あと少し……あと少しで終わる……'],
-      fed_like: ['夜食……！　ありがとうございます……'],
-      fed_dislike: ['お酒は作業がにぶるので……'],
-      pet: ['殻、つるつるでしょ。'],
-      angry: ['データ飛んだらどうするんですか！'],
-      sleepy: ['……（キーボードに突っ伏している）'],
-    },
     hangout: { act: 'study', chance: 0.6, time: [35, 70], label: 'アパートの部屋で課題をしている' },
     notes: { hangout: '住宅街のアパートの1階の部屋で、机のノートパソコンに向かい、うとうとしては、はっと目を覚ます。' },
     model: 'models/nautilus.glb',
@@ -635,7 +483,7 @@ for (const s of SPECIES) {
 //                 pattern（'dots' 水玉 / 'stripes' しま / 'patch' まだら）/ patternColor / patternAmount
 // home：たまり場が無い子が暮らす場所（'alley' 路地 / 'taxi' 大通り / 店の id。無ければエリアの街の道）
 // hangout：たまり場（spot で、stage.js の SPOTS のほかの位置を選べる）。null なら歩きまわるだけ
-// lines / notes / personality：書いたものだけ、種類のものを上書き
+// notes / personality：書いたものだけ、種類のものを上書き
 const INDIVIDUALS = [
   {
     id: 'kyaba_umiushi_blue',
@@ -646,7 +494,6 @@ const INDIVIDUALS = [
     look: { hue: 2.6, sat: 1.15, pattern: 'dots', patternColor: '#ffffff', patternAmount: 0.75 },
     desc: '青い体に白い水玉。ひとまわり小さい。',
     personality: '店に入ったばかりの新人。先輩のフリルの揺らし方をこっそりまねしている。',
-    lines: { greet: ['い、いらっしゃいませ……！', 'はじめまして、です。'], talk: ['先輩みたいに揺れたいな。', '水玉、地毛なんです。'] },
     hangout: { act: 'sway', spot: 'sway_b', chance: 0.5, time: [25, 50], label: '奥の席の横で客を待っている' },
   },
   {
@@ -669,7 +516,6 @@ const INDIVIDUALS = [
     look: { hue: 2.9, sat: 1.4, light: 1.15, pattern: 'stripes', patternColor: '#fff0a0', patternAmount: 0.55 },
     desc: '金色の縞。ほかのコウイカよりひとまわり大きい（ナンバーワン）。',
     personality: '店のナンバーワン。タワーの上のほうをゆっくり回って、下の後輩を見張っている。',
-    lines: { greet: ['ようこそ、NOIRへ。'], talk: ['ナンバーワンは、泳ぐ高さも違うんだ。', '金の縞は、努力の証。'] },
     hangout: { act: 'orbit', spot: 'orbit_b', chance: 0.85, time: [40, 80], label: 'タワーの上を回っている' },
   },
   {
@@ -681,7 +527,6 @@ const INDIVIDUALS = [
     look: { hue: -0.45, sat: 1.15, light: 1.1, pattern: 'patch', patternColor: '#fff2c0', patternAmount: 0.5 },
     desc: 'オレンジ色にまだら模様。小さいのに、よく飲む。',
     personality: '酔っ払いタコの飲み仲間。小さいのでゴミ箱の横で丸くなって寝る。',
-    lines: { greet: ['ひっく。……だれ？'], talk: ['もう一軒だけ……', 'ちいさくても、のめるもん。'] },
     hangout: { act: 'drunk', spot: 'drunk_b', chance: 0.6, time: [30, 60], label: 'ゴミ箱の横で丸くなっている' },
   },
   {
@@ -693,7 +538,6 @@ const INDIVIDUALS = [
     look: { light: 0.85, pattern: 'stripes', patternColor: '#c8442a', patternAmount: 0.7 },
     desc: '赤茶色の太い縞。少し大きめ。',
     personality: '美大生オウムガイの同級生。課題はもう終わっていて、近所の公園をぶらぶらしている。',
-    lines: { talk: ['ぼくはもう提出したよ。', '縞の数で年がわかるんだ。'] },
     area: 'jutaku',
     home: 'park',
     hangout: null,
@@ -707,7 +551,6 @@ const INDIVIDUALS = [
     look: { sat: 0.25, light: 0.5 },
     desc: '黒い甲羅の大きなカメ。個人タクシー。',
     personality: '黒塗りの個人タクシー。乗り場の2番目で、静かに順番を待つ。',
-    lines: { greet: ['どちらまで。'], talk: ['個人でやって、もう30年。', '前のカメさんが出たら、うちの番。'] },
     hangout: { act: 'taxi', spot: 'taxi_b', chance: 0.6, time: [35, 70], label: '乗り場の2番目で待っている' },
   },
   {
@@ -719,7 +562,6 @@ const INDIVIDUALS = [
     look: { hue: 2.4, sat: 0.9 },
     desc: '青っぽい色。お腹の袋に、まだ生まれていない子どもがいる。',
     personality: 'ママの隣でタクシーを待つパパ。タツノオトシゴはオスがお腹で子どもを育てる。',
-    lines: { greet: ['こんばんは。（お腹をさすっている）'], talk: ['この中に、もうすぐ生まれる子がいるんです。', 'ママには休んでてもらわないと。'] },
     hangout: { act: 'rock', spot: 'rock_b', chance: 0.6, time: [35, 70], label: 'ママの隣でタクシーを待っている' },
   },
   {
@@ -731,7 +573,6 @@ const INDIVIDUALS = [
     look: { hue: 1.9, sat: 1.1 },
     desc: '緑色の小さなヤドカリ。殻はまだぶかぶか。',
     personality: 'コンビニのアルバイト。殻が大きすぎて、ときどき引きずって歩く。',
-    lines: { greet: ['いらっしゃいませー！'], talk: ['この殻、店長のおさがりなんです。'] },
     hangout: null,
   },
   {
@@ -743,7 +584,6 @@ const INDIVIDUALS = [
     look: { hue: 0.9, pattern: 'stripes', patternColor: '#ff4fd8', patternAmount: 0.5 },
     desc: 'ピンクの縞のフード。ほかのシロワニより大きい（シロワニはメスのほうが大きい）。',
     personality: 'バンドのベース担当。ライブのあとは、路地裏のバー Nocturne のカウンターで一杯やる。',
-    lines: { greet: ['……なに？　飲みに来たの？'], talk: ['ベースはね、海の底みたいな音がするの。', 'ここのマスター、選曲がいいんだ。'] },
     area: 'roji',
     hangout: { act: 'smoke', spot: 'barseat', chance: 0.7, time: [40, 80], label: 'バー Nocturne のカウンターで一杯やっている' },
     notes: { hangout: 'バー Nocturne のカウンター席で、グラスを前にゆらゆら浮かんでいる。' },
@@ -757,7 +597,6 @@ const INDIVIDUALS = [
     look: { light: 1.3, sat: 0.7 },
     desc: '明るい毛色の小さなラッコ。配信者ラッコの妹。',
     personality: 'お兄ちゃんの配信に映りたくて、駐車場のまわりをついて回る。',
-    lines: { greet: ['こんばんはー！'], talk: ['お兄ちゃんのチャンネル、登録してね！'] },
     hangout: null,
   },
   {
@@ -769,7 +608,6 @@ const INDIVIDUALS = [
     look: { sat: 0.15, light: 1.25, pattern: 'patch', patternColor: '#9a9aa8', patternAmount: 0.4 },
     desc: '灰色のふわふわの羽。まだ冠羽が生えそろっていない。',
     personality: 'ライブハウス UNDERTOW のステージで、毎晩こっそりリハーサルしている。',
-    lines: { greet: ['ピィ！'], talk: ['ぼくもいつか、あのステージに立つんだ。', 'いまは UNDERTOW で練習中！'] },
     hangout: { act: 'guitar', spot: 'rehearse', chance: 0.7, time: [35, 70], label: 'ライブハウス UNDERTOW のステージでリハーサルしている' },
   },
 ];
@@ -812,7 +650,6 @@ function expand(v) {
     species: b.id,
     size: +(b.size * scale).toFixed(2),
     name: `${b.name}（${v.tag}）`,
-    lines: { ...b.lines, ...(v.lines || {}) },
     notes: { ...b.notes, ...(v.notes || {}) },
     hangout: v.hangout ? { ...b.hangout, ...v.hangout } : null,
     sexNote: b.sexNote,
@@ -822,13 +659,6 @@ function expand(v) {
 // サイトに出る生き物ぜんぶ（種類 ＋ 個体差）。図鑑は種類ごとにまとめて出す
 export const CREATURES = [...SPECIES, ...INDIVIDUALS.map(expand)];
 export const SPECIES_LIST = SPECIES;
-
-// どの生き物にも使える、お腹が空いた・眠いときのセリフ（lines.hungry / lines.sleepyish が無いとき）
-export const NEED_LINES = {
-  hungry: ['おなかすいた……', 'なにか食べたいな……', 'ぐう……（お腹が鳴った）'],
-  sleepyish: ['ふわぁ……', 'ねむい……', 'まぶたが重い……'],
-  full: ['もうおなかいっぱい……', 'いまはいいかな。'],
-};
 
 export function creatureById(id) {
   return CREATURES.find((c) => c.id === id);

@@ -197,8 +197,6 @@ html, body {
 }
 .food-chip:hover { border-color: var(--yellow); }
 .food-chip .pellet { width: 10px; height: 10px; box-shadow: 0 0 6px currentColor; }
-.obs-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.obs-actions .btn { flex: 1 1 auto; }
 #obs-hint { margin-top: 8px; }
 
 /* ---------- 吹き出し・ラベル ---------- */

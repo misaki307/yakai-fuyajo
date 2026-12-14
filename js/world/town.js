@@ -521,7 +521,8 @@ export const START = { x: -64, y: 3.4, z: 150 };
 export const EMBEDS = [];
 export const FILLER = []; // { x, z, h }：消した建物のうち、シーンの外にはみ出していた 1m のマス
 export const inEmbed = (x, z, m = 0) => EMBEDS.some((e) => x > e.aabb[0] - m && x < e.aabb[2] + m && z > e.aabb[1] - m && z < e.aabb[3] + m);
-export function carve(embeds) {
+export function carve(embeds, keep = []) {
+  // keep：道の整理（tidyStreets）で埋めない場所 [{ x, z, r }]（ドアの前など）
   EMBEDS.push(...embeds);
   const removed = new Set();
   const cellsOf = (x0, z0, x1, z1, fn) => {
@@ -582,7 +583,268 @@ export function carve(embeds) {
     const f = FRONTAGES[k];
     if (removed.has(f.building) || inEmbed(f.x, f.z, 1)) FRONTAGES.splice(k, 1);
   }
+  TIDY.result = tidyStreets(keep);
   computeDist();
   computeWalk();
   return removed.size;
+}
+
+// 高さの地図（HEIGHT）を外から書きかえたあとに、建物からの距離・道順の地図を作りなおす（歓楽街の交差点 crossing.js が使う）
+export function refreshMaps() {
+  computeDist();
+  computeWalk();
+}
+
+// =============================================================
+//  道の整理（2026-12-13）：実在の地図のままだと、ビルとビルのすき間・中庭・行き止まりの細い道が多く、
+//  泳いでいると「入れない所」「行き止まり」だらけになる → 街を組み立てる前に、地図のほうを整える
+//  ・幅 TIDY.minWidth より細いすき間（ビルのあいだの割れ目・通り抜けられない細道）は建物で埋める
+//  ・大通りからつながっていない空き地（中庭・囲まれたすき間）も埋める
+//  ・行き止まりの道（分かれ道から TIDY.deadEnd m より先へのびて、幅 TIDY.deadWidth m 以下）も埋める
+//  ・埋めたマスの高さは、となりの建物の高さ。シーン（店・路地・公園）・広場・入口のまわり・keep の場所はさわらない
+//  ・道に面していた壁が埋まったら、その壁（FRONTAGES）は across = 0（ビル・看板を付けない）。向かいまでの距離も測りなおす
+// =============================================================
+export const TIDY = { minWidth: 4, deadEnd: 5, deadWidth: 9, result: null };
+function tidyStreets(keepPts = []) {
+  const N = GW * GH;
+  const open = new Uint8Array(N);
+  for (let k = 0; k < N; k++) open[k] = HEIGHT[k] ? 0 : 1;
+  // さわらない所
+  const guard = new Uint8Array(N);
+  const box = (ax0, az0, ax1, az1) => {
+    for (let j = Math.max(0, Math.floor(az0 - GRID.z0)); j <= Math.min(GH - 1, Math.floor(az1 - GRID.z0)); j++)
+      for (let i = Math.max(0, Math.floor(ax0 - GRID.x0)); i <= Math.min(GW - 1, Math.floor(ax1 - GRID.x0)); i++) guard[j * GW + i] = 1;
+  };
+  for (const e of EMBEDS) box(e.aabb[0] - 6, e.aabb[1] - 6, e.aabb[2] + 6, e.aabb[3] + 6);
+  for (const P of PLAZAS) box(P.x - P.size / 2 - 2, P.z - P.size / 2 - 2, P.x + P.size / 2 + 2, P.z + P.size / 2 + 2);
+  for (const p of [ENTRANCE, START, ...keepPts]) box(p.x - (p.r || 12), p.z - (p.r || 12), p.x + (p.r || 12), p.z + (p.r || 12));
+  const nearEdge = (k) => {
+    const i = k % GW;
+    const j = (k - i) / GW;
+    return i < 14 || j < 14 || i >= GW - 14 || j >= GH - 14;
+  };
+  // 距離（2回なめる近似）
+  const distOf = (m) => {
+    const D = new Float32Array(N);
+    const S2 = Math.SQRT2;
+    for (let k = 0; k < N; k++) D[k] = m[k] ? 1e6 : 0;
+    for (let j = 0; j < GH; j++)
+      for (let i = 0; i < GW; i++) {
+        const k = j * GW + i;
+        let v = D[k];
+        if (!v) continue;
+        if (i > 0) v = Math.min(v, D[k - 1] + 1);
+        if (j > 0) {
+          v = Math.min(v, D[k - GW] + 1);
+          if (i > 0) v = Math.min(v, D[k - GW - 1] + S2);
+          if (i < GW - 1) v = Math.min(v, D[k - GW + 1] + S2);
+        }
+        D[k] = v;
+      }
+    for (let j = GH - 1; j >= 0; j--)
+      for (let i = GW - 1; i >= 0; i--) {
+        const k = j * GW + i;
+        let v = D[k];
+        if (!v) continue;
+        if (i < GW - 1) v = Math.min(v, D[k + 1] + 1);
+        if (j < GH - 1) {
+          v = Math.min(v, D[k + GW] + 1);
+          if (i < GW - 1) v = Math.min(v, D[k + GW + 1] + S2);
+          if (i > 0) v = Math.min(v, D[k + GW - 1] + S2);
+        }
+        D[k] = v;
+      }
+    return D;
+  };
+  const N4 = [1, -1, GW, -GW];
+  const nbr4 = (k, fn) => {
+    const i = k % GW;
+    if (i > 0) fn(k - 1);
+    if (i < GW - 1) fn(k + 1);
+    if (k >= GW) fn(k - GW);
+    if (k < N - GW) fn(k + GW);
+  };
+  // 1) 細いすき間：壁から R 以上離れた所（＝幅 2R 以上の道のしん）だけを残し、いちばん大きなつながり（街の道）から R ぶん広げ戻す
+  const R = TIDY.minWidth / 2;
+  const D0 = distOf(open);
+  const core = new Uint8Array(N);
+  for (let k = 0; k < N; k++) core[k] = open[k] && (D0[k] >= R || guard[k]) ? 1 : 0;
+  const comp = new Int32Array(N).fill(-1);
+  let best = -1;
+  let bestN = 0;
+  for (let k0 = 0, id = 0; k0 < N; k0++) {
+    if (!core[k0] || comp[k0] >= 0) continue;
+    let n = 0;
+    const st = [k0];
+    comp[k0] = id;
+    while (st.length) {
+      const k = st.pop();
+      n++;
+      nbr4(k, (kk) => {
+        if (core[kk] && comp[kk] < 0) {
+          comp[kk] = id;
+          st.push(kk);
+        }
+      });
+    }
+    if (n > bestN) {
+      bestN = n;
+      best = id;
+    }
+    id++;
+  }
+  const notMain = new Uint8Array(N);
+  for (let k = 0; k < N; k++) notMain[k] = comp[k] === best ? 0 : 1;
+  const Dm = distOf(notMain);
+  const kept = new Uint8Array(N);
+  let narrow = 0;
+  for (let k = 0; k < N; k++) {
+    kept[k] = open[k] && (Dm[k] <= R + 0.75 || (guard[k] && Dm[k] <= R + 6)) ? 1 : 0;
+    if (open[k] && !kept[k]) narrow++;
+  }
+  // 2) 行き止まり：道のしん（細線）の端から分かれ道までをたどり、分かれ道の幅より TIDY.deadEnd m 以上先へのびる細い道を埋める
+  const Dk = distOf(kept);
+  const S = kept.slice();
+  {
+    let act = [];
+    for (let k = 0; k < N; k++) if (S[k]) act.push(k);
+    const P = new Uint8Array(8);
+    const ring = (k) => {
+      const i = k % GW;
+      const j = (k - i) / GW;
+      const g = (di, dj) => {
+        const ii = i + di;
+        const jj = j + dj;
+        return ii < 0 || jj < 0 || ii >= GW || jj >= GH ? 0 : S[jj * GW + ii];
+      };
+      P[0] = g(0, -1); P[1] = g(1, -1); P[2] = g(1, 0); P[3] = g(1, 1); P[4] = g(0, 1); P[5] = g(-1, 1); P[6] = g(-1, 0); P[7] = g(-1, -1);
+    };
+    // Zhang-Suen の細線化
+    for (let it = 0, changed = true; changed && it < 120; it++) {
+      changed = false;
+      for (const step of [0, 1]) {
+        const del = [];
+        for (const k of act) {
+          if (!S[k]) continue;
+          ring(k);
+          const B = P[0] + P[1] + P[2] + P[3] + P[4] + P[5] + P[6] + P[7];
+          if (B < 2 || B > 6) continue;
+          let A = 0;
+          for (let q = 0; q < 8; q++) if (!P[q] && P[(q + 1) & 7]) A++;
+          if (A !== 1) continue;
+          if (step === 0 ? P[0] * P[2] * P[4] || P[2] * P[4] * P[6] : P[0] * P[2] * P[6] || P[0] * P[4] * P[6]) continue;
+          del.push(k);
+        }
+        for (const k of del) S[k] = 0;
+        if (del.length) changed = true;
+      }
+      act = act.filter((k) => S[k]);
+    }
+    const OFF = [-GW, -GW + 1, 1, GW + 1, GW, GW - 1, -1, -GW - 1];
+    const skNbr = (k) => {
+      const i = k % GW;
+      const out = [];
+      for (const o of OFF) {
+        const kk = k + o;
+        if (kk < 0 || kk >= N) continue;
+        const ii = kk % GW;
+        if (Math.abs(ii - i) > 1) continue;
+        if (S[kk]) out.push(kk);
+      }
+      return out;
+    };
+    // 細線の各点に、いちばん近い道のマスを割りあてる（あとで、行き止まりの枝のぶんの道を埋める）
+    const owner = new Int32Array(N).fill(-1);
+    {
+      let q = [];
+      for (const k of act) {
+        owner[k] = k;
+        q.push(k);
+      }
+      while (q.length) {
+        const nx = [];
+        for (const k of q) nbr4(k, (kk) => {
+          if (kept[kk] && owner[kk] < 0) {
+            owner[kk] = owner[k];
+            nx.push(kk);
+          }
+        });
+        q = nx;
+      }
+    }
+    const dead = new Uint8Array(N); // 埋める枝の細線
+    let spurs = 0;
+    for (const e of act) {
+      if (skNbr(e).length !== 1 || nearEdge(e) || guard[e]) continue;
+      const path = [e];
+      const onPath = new Set(path);
+      let k = e;
+      while (path.length < 260) {
+        const nx = skNbr(k).filter((kk) => !onPath.has(kk));
+        if (nx.length !== 1) break;
+        k = nx[0];
+        path.push(k);
+        onPath.add(k);
+      }
+      const jn = path[path.length - 1];
+      const ext = path.length - Dk[jn];
+      const wid = 2 * Dk[path[Math.floor(path.length / 2)]];
+      if (ext < TIDY.deadEnd || wid > TIDY.deadWidth || path.some((kk) => guard[kk])) continue;
+      // 分かれ道の近く（その道の幅ぶん）は残す
+      const cut = Math.ceil(Dk[jn] + 1.5);
+      for (let i = 0; i < path.length - cut; i++) dead[path[i]] = 1;
+      spurs++;
+    }
+    for (let k = 0; k < N; k++) if (kept[k] && owner[k] >= 0 && dead[owner[k]] && !guard[k]) kept[k] = 0;
+    TIDY.spurs = spurs;
+  }
+  // 3) 埋める：となりの建物の高さを、埋めるマスへ広げる
+  let filled = 0;
+  {
+    let q = [];
+    const fillMe = new Uint8Array(N);
+    for (let k = 0; k < N; k++)
+      if (open[k] && !kept[k]) {
+        fillMe[k] = 1;
+        filled++;
+      }
+    for (let k = 0; k < N; k++) if (HEIGHT[k]) nbr4(k, (kk) => {
+      if (fillMe[kk] === 1) {
+        fillMe[kk] = 2;
+        HEIGHT[kk] = Math.max(4, HEIGHT[k]);
+        q.push(kk);
+      }
+    });
+    while (q.length) {
+      const nx = [];
+      for (const k of q) nbr4(k, (kk) => {
+        if (fillMe[kk] === 1) {
+          fillMe[kk] = 2;
+          HEIGHT[kk] = HEIGHT[k];
+          nx.push(kk);
+        }
+      });
+      q = nx;
+    }
+    for (let k = 0; k < N; k++) if (fillMe[k] === 1) HEIGHT[k] = 6; // 建物にふれていない（地図のふち）
+  }
+  // 4) 道に面した壁：前が埋まったら使わない。向かいまでの距離を測りなおす
+  let dropped = 0;
+  for (const f of FRONTAGES) {
+    let blocked = 0;
+    for (const a of [-0.3, 0, 0.3]) {
+      const x = f.x - f.nz * a * f.len + f.nx * 0.9;
+      const z = f.z + f.nx * a * f.len + f.nz * 0.9;
+      if (heightAt(x, z) > 0) blocked++;
+    }
+    if (blocked >= 2) {
+      if (f.across > 0) dropped++;
+      f.across = 0;
+      continue;
+    }
+    let d = 0.9;
+    while (d < Math.min(60, f.across + 1) && heightAt(f.x + f.nx * d, f.z + f.nz * d) <= 0) d += 0.5;
+    f.across = Math.min(f.across, d);
+  }
+  return { narrow, filled, spurs: TIDY.spurs, dropped };
 }

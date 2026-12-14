@@ -322,12 +322,28 @@ export class Ambience {
     }
   }
 
-  // 道中のできごとの音（encounters.js）
-  fx(kind) {
+  // 道中のできごと・操作の効果音（encounters.js・main.js）。音はすべてその場で作る（音のファイルは使わない）
+  //  o.pan：左右（-1〜1）　o.vol：音量の倍率
+  fx(kind, o = {}) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !this.on) return;
-    const out = this.master;
+    // 同じ音を短い間にくり返さない（ボタンの連打・知らせが重なったとき）
+    const nowMs = performance.now();
+    this._last = this._last || {};
+    const gapMs = { ui: 60, stroke: 200, fishpass: 250, scatter: 400, eat: 250 }[kind] ?? 120;
+    if (nowMs - (this._last[kind] || 0) < gapMs) return;
+    this._last[kind] = nowMs;
+    let out = this.master;
+    if (o.pan != null && ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, o.pan));
+      p.connect(this.master);
+      out = p;
+      setTimeout(() => p.disconnect(), 6000);
+    }
+    const V = o.vol ?? 1;
     const t = ctx.currentTime + 0.02;
+    if (this.sfx(kind, out, t, V)) return;
     if (kind === 'school' || kind === 'flyover') {
       // ざーっと水を切る音（大きな影は低く、長く）
       const low = kind === 'flyover';
@@ -345,6 +361,137 @@ export class Ambience {
       const notes = kind === 'plankton' ? [1568, 2093, 2637, 3136] : [784, 988, 1175, 1568];
       notes.forEach((f, k) => this.tone(out, t + k * 0.22 + Math.random() * 0.05, f, 1.6, { vol: 0.035, attack: 0.02 }));
     }
+  }
+
+  // 効果音（あれば true）
+  sfx(kind, out, t, V) {
+    const B = (f0, f1, at, dur, vol) => {
+      // ぽこっ：上へすべる短い泡の音
+      this.tone(out, at, f0, dur, { vol: vol * V, slide: f1, attack: 0.004 });
+    };
+    switch (kind) {
+      case 'fishpass': {
+        // 魚の群れが横を通りすぎる：しゅわーっと水を切る音（近づいて遠ざかる）＋細かいひれのはばたき
+        const ctx = this.ctx;
+        const s = ctx.createBufferSource();
+        s.buffer = this.noise;
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.Q.value = 1.1;
+        f.frequency.setValueAtTime(700, t);
+        f.frequency.exponentialRampToValueAtTime(2600, t + 0.55);
+        f.frequency.exponentialRampToValueAtTime(500, t + 1.5);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.11 * V, t + 0.45);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+        // ひれのはばたき（音量を細かくふるわせる）
+        const lfo = ctx.createOscillator();
+        const lg = ctx.createGain();
+        lfo.frequency.value = 17 + Math.random() * 8;
+        lg.gain.value = 0.035 * V;
+        lfo.connect(lg).connect(g.gain);
+        s.connect(f).connect(g).connect(out);
+        s.start(t, Math.random() * 1.5);
+        s.stop(t + 1.7);
+        lfo.start(t);
+        lfo.stop(t + 1.7);
+        return true;
+      }
+      case 'scatter':
+        // 群れがぱっと逃げる：短いはばたきが重なる
+        for (let k = 0; k < 7; k++) this.hiss(out, t + k * 0.045 + Math.random() * 0.03, 0.16, { vol: 0.06 * V, freq: 1800 + Math.random() * 1600, q: 1.4, type: 'bandpass' });
+        return true;
+      case 'stroke':
+        // ひれのひとかき：とても小さな水の音
+        this.hiss(out, t, 0.5, { vol: 0.022 * V, freq: 420, q: 0.8, type: 'bandpass' });
+        return true;
+      case 'ui':
+        // ボタン：小さな泡がはじける
+        B(520, 980, t, 0.09, 0.07);
+        return true;
+      case 'open':
+        // パネル・地図をひらく：泡が2つ
+        B(440, 880, t, 0.1, 0.06);
+        B(660, 1320, t + 0.07, 0.1, 0.05);
+        return true;
+      case 'photo':
+        // 撮影：カシャッ（2回の短いノイズ）＋小さな高い音
+        this.hiss(out, t, 0.05, { vol: 0.16 * V, freq: 3500, q: 0.7, type: 'highpass' });
+        this.hiss(out, t + 0.09, 0.07, { vol: 0.12 * V, freq: 2500, q: 0.7, type: 'highpass' });
+        this.tone(out, t + 0.02, 2400, 0.25, { vol: 0.025 * V });
+        return true;
+      case 'observe':
+        // 観察をはじめる：ソナーのピン
+        this.tone(out, t, 1320, 1.4, { vol: 0.06 * V, attack: 0.003 });
+        this.tone(out, t + 0.35, 1320, 1.0, { vol: 0.02 * V, attack: 0.003 });
+        return true;
+      case 'discover':
+        // 新種・新しい個体の発見：上がっていく分散和音＋泡
+        [784, 988, 1175, 1568, 1976].forEach((f, k) => this.tone(out, t + k * 0.09, f, 1.4 - k * 0.1, { vol: 0.07 * V, type: 'triangle', attack: 0.01 }));
+        for (let k = 0; k < 6; k++) B(400 + Math.random() * 400, 1400, t + 0.3 + Math.random() * 0.6, 0.12, 0.03);
+        return true;
+      case 'meet':
+        // 住人に出会った
+        [659, 988].forEach((f, k) => this.tone(out, t + k * 0.12, f, 0.9, { vol: 0.05 * V, type: 'triangle' }));
+        return true;
+      case 'rare':
+        // めずらしい子：きらきら
+        [1047, 1319, 1568, 2093, 2637].forEach((f, k) => this.tone(out, t + k * 0.07, f, 1.6, { vol: 0.05 * V, attack: 0.01 }));
+        return true;
+      case 'title':
+      case 'mission':
+        // 称号・ミッション達成：明るい3音
+        [523, 659, 784, 1047].forEach((f, k) => this.tone(out, t + k * 0.1, f, k === 3 ? 1.3 : 0.4, { vol: 0.06 * V, type: 'triangle' }));
+        return true;
+      case 'note':
+        // 観察ノートに書いた
+        this.tone(out, t, 880, 0.5, { vol: 0.04 * V, type: 'triangle' });
+        this.tone(out, t + 0.1, 1175, 0.7, { vol: 0.035 * V, type: 'triangle' });
+        return true;
+      case 'throw':
+        // エサを投げる：ひゅっ＋ぽちゃん
+        this.hiss(out, t, 0.25, { vol: 0.06 * V, freq: 1200, q: 0.9, type: 'bandpass' });
+        B(180, 520, t + 0.18, 0.18, 0.09);
+        for (let k = 0; k < 4; k++) B(500 + Math.random() * 500, 1500, t + 0.25 + Math.random() * 0.4, 0.08, 0.03);
+        return true;
+      case 'eat':
+        // 食べた：ぱくっ
+        B(300, 200, t, 0.07, 0.07);
+        B(350, 230, t + 0.12, 0.07, 0.06);
+        return true;
+      case 'fav':
+        // 大好物：ハートの音（ふわっと上がる）
+        [784, 1047, 1319].forEach((f, k) => this.tone(out, t + k * 0.11, f, 0.9, { vol: 0.055 * V, attack: 0.02 }));
+        return true;
+      case 'buddy':
+        // なついて一緒に泳ぎだした
+        [988, 784, 1175].forEach((f, k) => this.tone(out, t + k * 0.13, f, 0.8, { vol: 0.045 * V, type: 'triangle' }));
+        return true;
+      case 'warp':
+        // ワープ・ドア：泡がいっせいに上がる音
+        this.hiss(out, t, 0.9, { vol: 0.09 * V, freq: 700, q: 0.6, type: 'bandpass' });
+        for (let k = 0; k < 14; k++) B(250 + Math.random() * 500, 1600, t + Math.random() * 0.7, 0.1, 0.035);
+        return true;
+      case 'arrive':
+        // 目的地に着いた
+        [1047, 1568].forEach((f, k) => this.tone(out, t + k * 0.15, f, 1.2, { vol: 0.05 * V }));
+        return true;
+      case 'route':
+        // 道案内を出した
+        [784, 1047].forEach((f, k) => this.tone(out, t + k * 0.08, f, 0.5, { vol: 0.045 * V, type: 'triangle' }));
+        return true;
+      case 'bump':
+        // 壁にぶつかった：こもったどん
+        this.tone(out, t, 90, 0.35, { vol: 0.12 * V, slide: 55 });
+        this.hiss(out, t, 0.2, { vol: 0.04 * V, freq: 300, q: 0.7, type: 'lowpass' });
+        return true;
+      case 'toast':
+        // そのほかの知らせ
+        B(660, 990, t, 0.12, 0.04);
+        return true;
+    }
+    return false;
   }
 
   tone(out, t, freq, dur, { type = 'sine', vol = 0.2, attack = 0.005, slide = 0 } = {}) {

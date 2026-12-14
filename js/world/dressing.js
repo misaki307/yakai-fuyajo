@@ -5,7 +5,7 @@
 //  どれも city.js から呼ばれる。ctx に共通の道具が入っている。
 // =============================================================
 import * as THREE from 'three';
-import { BOUNDS, BUILDINGS, heightAt } from './town.js';
+import { BOUNDS, BUILDINGS, FRONTAGES, heightAt } from './town.js';
 import { portraitTexture, stripeTexture } from './textures.js';
 
 // 垂れ下がった線（電線・ちょうちんの紐）の点列
@@ -31,6 +31,49 @@ function linesMesh(polylines, color) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color }));
+}
+
+
+// ---------- 本当の壁に留める（2026-12-13） ----------
+// 道に面した壁 f の along の所に建っているビル（streetscape.js の f.slots）の、本当の壁の上の点。
+// ビルが無い・ビルが y より低い（屋上より上で、留める壁が無い）ときは null（紐を空中から出さない）
+function slotAt(f, along) {
+  for (const sl of f.slots || []) if (along >= sl.s + 0.2 && along <= sl.s + sl.w - 0.2) return sl;
+  return null;
+}
+function anchorOn(f, along, y) {
+  const sl = slotAt(f, along);
+  if (!sl || (sl.roofH || sl.h || 0) < y + 0.4) return null;
+  // その高さの本当の壁の面に留める（壁の無い所＝空中には張らない）
+  const W = sl.wall?.(along - 0.25, along + 0.25, y - 0.3, y + 0.3);
+  if (W && W.cover < 0.6) return null;
+  const out = 0.05 - (W ? W.inset : sl.inset || 0);
+  return new THREE.Vector3(f.x - f.nz * along + f.nx * out, y, f.z + f.nx * along + f.nz * out);
+}
+// 点 (x, z) の近くの、向きが (nx, nz) の壁を探して、そこに留める点
+let FGRID = null;
+function anchorNear(x, z, nx, nz, y) {
+  if (!FGRID) {
+    FGRID = new Map();
+    for (const f of FRONTAGES) {
+      if (!f.slots?.length) continue;
+      const k = Math.floor(f.x / 16) + ',' + Math.floor(f.z / 16);
+      (FGRID.get(k) || FGRID.set(k, []).get(k)).push(f);
+    }
+  }
+  let best = null;
+  for (let a = -1; a <= 1; a++)
+    for (let b = -1; b <= 1; b++)
+      for (const f of FGRID.get(Math.floor(x / 16) + a + ',' + (Math.floor(z / 16) + b)) || []) {
+        if (f.nx * nx + f.nz * nz < 0.85) continue;
+        const dx = x - f.x;
+        const dz = z - f.z;
+        const off = dx * f.nx + dz * f.nz; // 壁の線からの距離（道のほうが +）
+        const along = -dx * f.nz + dz * f.nx;
+        if (Math.abs(off) > 1.6 || Math.abs(along) > f.len / 2 - 0.2) continue;
+        if (!best || Math.abs(off) < best.off) best = { f, along, off: Math.abs(off) };
+      }
+  return best ? anchorOn(best.f, best.along, y) : null;
 }
 
 // 同じ形をたくさん置く（InstancedMesh）
@@ -105,11 +148,16 @@ export function addOverhead(ctx, d, look, fronts) {
   if (kind === 'lanterns') {
     const strings = [];
     const lamps = [];
-    for (const f of pickN(fronts.filter((f) => f.across >= 3.5 && f.across <= 16), 160)) {
+    for (const f of pickN(fronts.filter((f) => f.across >= 3.5 && f.across <= 16 && f.slots?.length), 220)) {
+      if (strings.length >= 160) break;
       const y = 4.6 + r() * 1.2;
       const along = (r() - 0.5) * (f.len - 1);
-      const a = onWall(f, along, 0.3, y);
-      const b = onWall(f, along + (r() - 0.5) * 2, f.across - 0.6, y + (r() - 0.5) * 0.6);
+      // 両はしとも、本当の壁（ビルの屋上より下）に留められるときだけ
+      const a = anchorOn(f, along, y);
+      if (!a) continue;
+      const far = onWall(f, along + (r() - 0.5) * 2, f.across, y);
+      const b = anchorNear(far.x, far.z, -f.nx, -f.nz, y + (r() - 0.5) * 0.4);
+      if (!b) continue;
       const pl = sagLine(a, b, 0.9);
       strings.push(pl);
       for (let k = 1; k < 8; k += 2) lamps.push({ x: pl[k].x, y: pl[k].y - 0.35, z: pl[k].z });
@@ -120,22 +168,25 @@ export function addOverhead(ctx, d, look, fronts) {
 
   // 電球飾り：道の上に斜めに渡した電球の列（ピンク／金）
   if (kind === 'bulbs') {
-    const pos = [];
+    const bulbs = [];
     const strings = [];
-    for (const f of pickN(fronts.filter((f) => f.across >= 5 && f.across <= 24), 150)) {
+    for (const f of pickN(fronts.filter((f) => f.across >= 5 && f.across <= 24 && f.slots?.length), 220)) {
+      if (strings.length >= 150) break;
       const along = (r() - 0.5) * (f.len - 1);
-      const a = onWall(f, along, 0.3, 6.5);
-      const b = onWall(f, along + (r() < 0.5 ? -3 : 3), f.across - 0.6, 6.5);
+      const y = 6.5;
+      const a = anchorOn(f, along, y);
+      if (!a) continue;
+      const far = onWall(f, along + (r() < 0.5 ? -3 : 3), f.across, y);
+      const b = anchorNear(far.x, far.z, -f.nx, -f.nz, y);
+      if (!b) continue;
       const pl = sagLine(a, b, 0.7, 10);
       strings.push(pl);
-      pl.forEach((q) => pos.push(q.x, q.y - 0.08, q.z));
+      pl.slice(1, -1).forEach((q) => bulbs.push({ x: q.x, y: q.y - 0.12, z: q.z }));
     }
     city.add(linesMesh(strings, '#140a10'));
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({ color: neon(look.bulbColor || '#ffd04a', 2.6), size: 0.2 });
-    const pts = new THREE.Points(g, mat);
-    city.add(pts);
+    // 電球は紐から下がった小さな丸い玉（四角い点にしない）
+    const mat = new THREE.MeshBasicMaterial({ color: neon(look.bulbColor || '#ffd04a', 2.2) });
+    city.add(instances(new THREE.SphereGeometry(0.075, 6, 4), mat, bulbs));
     // ゆっくり明滅
     const base = mat.color.clone();
     anims.push((t) => mat.color.copy(base).multiplyScalar(0.75 + 0.25 * Math.sin(t * 2.2 + d.index)));

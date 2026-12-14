@@ -52,22 +52,92 @@ export function buildWater(scene, { mobile = false } = {}) {
         float tw = pow(0.5 + 0.5*sin(uTime*(1.2 + fract(seed)*2.5) + seed*6.0), 10.0);
         vTw = tw; vColor = color;
         vFade = 1.0 - smoothstep(10.0, 30.0, -mv.z); // 遠くの粒は消す（霧と同じ感覚）
-        gl_PointSize = (1.0 + tw*2.5) * uScale * (14.0 / -mv.z);
+        gl_PointSize = (1.2 + tw*7.0) * uScale * (14.0 / -mv.z);
         gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: /* glsl */ `
       varying vec3 vColor; varying float vTw; varying float vFade;
       void main(){
-        vec2 d = abs(gl_PointCoord - 0.5);
-        if (max(d.x,d.y) > 0.5 || vFade <= 0.0) discard;
-        gl_FragColor = vec4(vColor * (0.25 + vTw*3.5) * vFade, 1.0);
+        vec2 d = abs(gl_PointCoord - 0.5) * 2.0;
+        if (vFade <= 0.0) discard;
+        // まん中の光＋強く光る瞬間だけ、十字の光の線（キラッ）
+        float core = 1.0 - smoothstep(0.08, 0.32 + 0.2 * (1.0 - vTw), length(d));
+        float flare = (exp(-d.x * 14.0) * (1.0 - d.y) + exp(-d.y * 14.0) * (1.0 - d.x)) * vTw;
+        float a = max(core, flare);
+        if (a <= 0.01) discard;
+        gl_FragColor = vec4(vColor * (0.35 + vTw*3.5) * a * vFade, 1.0);
       }
     `,
   });
   const sparkles = new THREE.Points(g, sparkleMat);
   sparkles.frustumCulled = false;
   scene.add(sparkles);
+
+  // ---------- 光のつぶ（ボケ） ----------
+  //  水の中を、ぼんやりした丸い光がゆっくりただよい、ふわっと明るくなっては消える（ときどきキラッと光る）
+  //  目の前の粒ほど大きくぼやけ、ふちが少し明るい丸に。上のほう（水面に近いほう）に多い
+  const KB = 20; // 立方体の一辺
+  const NK = mobile ? 90 : 240;
+  const kpos = new Float32Array(NK * 3);
+  const kinfo = new Float32Array(NK * 2);
+  for (let i = 0; i < NK; i++) {
+    kpos.set([r() * KB, Math.pow(r(), 0.6) * KB, r() * KB], i * 3);
+    kinfo.set([r() * 100, r()], i * 2); // ゆれの種・色（白〜エリアの色）
+  }
+  const kg = new THREE.BufferGeometry();
+  kg.setAttribute('position', new THREE.BufferAttribute(kpos, 3));
+  kg.setAttribute('info', new THREE.BufferAttribute(kinfo, 2));
+  const bokehMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uTime: time, uCam: camU, uVH: { value: 800 }, uCols: { value: areaCols } },
+    vertexShader: /* glsl */ `
+      attribute vec2 info;
+      uniform float uTime; uniform vec3 uCam; uniform float uVH; uniform vec3 uCols[3];
+      varying float vA; varying vec3 vC; varying float vBlur; varying float vFlash;
+      void main(){
+        float sd = info.x;
+        vec3 p = position;
+        p.x += sin(uTime * 0.11 + sd) * 1.2 + uTime * 0.05;
+        p.y += sin(uTime * 0.09 + sd * 1.7) * 0.9 + uTime * 0.035; // ゆっくり上へ
+        p.z += cos(uTime * 0.13 + sd * 0.6) * 1.2;
+        vec3 c0 = uCam - vec3(${(KB / 2).toFixed(1)}, 4.0, ${(KB / 2).toFixed(1)});
+        p = c0 + mod(p - c0, ${KB.toFixed(1)});
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        float z = -mv.z;
+        // ふわっと明るくなって、消える（ゆっくり）＋ときどきキラッ
+        float life = pow(max(0.0, sin(uTime * (0.25 + fract(sd * 0.71) * 0.35) + sd * 3.0)), 2.0);
+        float flash = pow(max(0.0, sin(uTime * (1.3 + fract(sd * 0.37) * 1.5) + sd * 9.0)), 40.0);
+        vFlash = flash;
+        vBlur = 1.0 - smoothstep(2.0, 9.0, z); // 近いほどぼやける
+        float px = projectionMatrix[1][1] * uVH * 0.5 / max(z, 0.3);
+        gl_PointSize = clamp(px * mix(0.06, 0.3, vBlur) * (1.0 + flash * 0.6), 2.5, 110.0);
+        vA = (life * 0.8 + flash) * smoothstep(0.6, 1.6, z) * (1.0 - smoothstep(9.0, ${(KB * 0.55).toFixed(1)}, z));
+        vA /= 1.0 + vBlur * 1.6; // 大きくぼやけた粒は、うすく
+        vC = mix(vec3(0.88, 0.98, 1.0), info.y < 0.33 ? uCols[0] : (info.y < 0.66 ? uCols[1] : uCols[2]), 0.3 * step(0.55, info.y));
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vA; varying vec3 vC; varying float vBlur; varying float vFlash;
+      void main(){
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0 || vA <= 0.003) discard;
+        // ぼやけた粒：ふちが少し明るい丸　ピントの合った粒：まん中が明るい点
+        float disc = (1.0 - smoothstep(0.78, 1.0, d)) * (0.55 + 0.45 * smoothstep(0.45, 0.92, d));
+        float dot_ = exp(-d * d * 7.0);
+        float a = mix(dot_, disc, vBlur);
+        gl_FragColor = vec4(vC * a * vA * (1.15 + vFlash * 2.2), 1.0);
+      }
+    `,
+  });
+  const bokeh = new THREE.Points(kg, bokehMat);
+  bokeh.frustumCulled = false;
+  bokeh.renderOrder = 4;
+  scene.add(bokeh);
 
   // ---------- マリンスノー（水の中にただよう、白いちり） ----------
   //  カメラのまわりの立方体の中でくり返す。ゆっくり沈みながら、水にゆられる
@@ -175,6 +245,7 @@ export function buildWater(scene, { mobile = false } = {}) {
     // シーンを描く絵の高さ（px）。マリンスノーの粒の大きさに使う
     setViewport(h) {
       vh.value = h;
+      bokehMat.uniforms.uVH.value = h;
     },
     setPixelScale(s) {
       sparkleMat.uniforms.uScale.value = s;
@@ -223,14 +294,15 @@ export function buildWater(scene, { mobile = false } = {}) {
 const tmpC = new THREE.Color();
 
 // エリアごとの霧の色（深夜→明け方で変化）
-export function fogColorFor(areaId, dawn) {
+// waterBase：土台の水の色（生活圏ごとの雰囲気 moods.js。無ければ夜の海の青緑）
+export function fogColorFor(areaId, dawn, waterBase = null) {
   const area = AREAS.find((a) => a.id === areaId) || AREAS[0];
   // エリアごとに霧の色を変える（黄色や白のような明るい色は、濁らないよう控えめに）
   // 夜でも真っ暗にしない：青緑の水の色を土台に、エリアの色をほんの少しだけ混ぜる
   // （色は画面で見たままの値＝sRGB で混ぜる。three.js の lerp は暗い色ほど相手の色に強く寄ってしまうため）
   const S = THREE.SRGBColorSpace;
   const c = new THREE.Color(area.colors[0]).getRGB({}, S);
-  const base = new THREE.Color('#16767c').getRGB({}, S); // 澄んだ夜の海の青緑（遠くの景色は青緑の霧にとける）
+  const base = (waterBase || new THREE.Color('#16767c')).getRGB({}, S); // 澄んだ夜の海の青緑（遠くの景色は青緑の霧にとける）
   const morning = new THREE.Color('#3a7a90').getRGB({}, S);
   const lum = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
   const k = 0.12 * (1 - lum * 0.65);

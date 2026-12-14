@@ -133,7 +133,7 @@ export function buildMissions({ el, save, creatures, facilities, stage, hud, amb
     D.recent = [m.key, ...D.recent.filter((k) => k !== m.key)].slice(0, RECENT);
     save.save();
     hud.toast(`ミッション達成！　${text(m).title}`);
-    ambience?.fx?.('jelly'); // きらきら
+    ambience?.fx?.('mission'); // ミッション達成の音
     render(true);
     el.classList.remove('ping');
     void el.offsetWidth;

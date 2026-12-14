@@ -9,14 +9,12 @@ import { homeOf, spotOf, outdoorHome } from '../world/stage.js';
 import * as TOWN from '../world/town.js';
 import { buildPlaceholder } from './placeholders.js';
 import { emoteTexture } from '../world/textures.js';
-import { NEED_LINES } from '../data/creatures.js';
 import { loadGLTF } from '../world/glbCache.js';
 import { BUDDY, BUDDY_TIME, newSeat, seatPos, catchUp, notify } from '../game/buddy.js';
 
 const BUDDY_TETHER = 45; // 主役の子は、自分の場所の地図の中だけ：食べた場所からこれより離れると、あきらめて戻る（m）
 
 const gltfLoader = new GLTFLoader();
-const CREATURES_SPEAK = false; // 生き物のセリフ（ふきだし）を出すか
 
 // GLBの材質（PBR）を、街と同じレトロな陰影（Lambert）に置きかえる。
 // テクスチャはドットがにじまないよう最近傍で拡大し、光る部分（emissive）はネオンと同じくブルームで光らせる。
@@ -418,13 +416,10 @@ export class Creature {
     this.emoteDur = dur;
   }
 
-  // セリフ：いまは喋らない（ふきだしを出さない）。気持ちは頭の上のマーク（♪・♥・💢…）と動きで伝える
-  // 喋らせたくなったら CREATURES_SPEAK を true に
-  say(key) {
-    if (!CREATURES_SPEAK) return null;
-    const line = pick(this.data.lines?.[key] || NEED_LINES[key]);
-    if (line) this.onEvent(this, 'say', line);
-    return line;
+  // 生き物は喋らない（セリフは持たない・出さない）。気持ちは頭の上のマーク（♪・♥・💢…）と動きで伝える
+  // 呼ばれても何もしない（あちこちの「話しかける」場面から呼ばれるので、口だけ残してある）
+  say() {
+    return null;
   }
 
   note(key) {

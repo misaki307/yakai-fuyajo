@@ -13,6 +13,7 @@ import * as TOWN from './town.js';
 import { embedAt, exteriorTop } from './stage.js';
 import { FACILITIES } from './landmarks.js';
 import { rng } from './textures.js';
+import { zoneOf } from '../data/areas.js';
 
 const KELP = {
   groves: [900, 380], // 林の数 [PC, スマホ]
@@ -22,6 +23,16 @@ const KELP = {
   colors: ['#9a6c1e', '#86701c', '#b0802a', '#7a5e18', '#a8742a', '#6e6a1c'],
 };
 const GRASS = { n: [5200, 1800], box: 64, base: '#2f6a34', tip: '#9ac25a' };
+// 生活圏ごとの海底（2026-12-13）：昆布の林の多さ・色、海草の多さ。林は道のまん中には生やさない（ひらけた空き地・広い所だけ）
+//  grove：林の出やすさ　open：林を生やす所の、壁からの距離（m。道のまん中をふさがない）　grass：海草の多さ
+const ZONE_SEA = {
+  kanraku: { grove: 0.35, open: 11, grass: 0.55, colors: ['#8a3a5a', '#a0486a', '#7a3a6a', '#b0587a', '#6a2a4a'] }, // 歓楽街：赤むらさきの海藻
+  ongaku: { grove: 0.6, open: 11, grass: 0.7, colors: ['#2a6a7a', '#336a8a', '#2a5a6a', '#3a7a8a', '#24505e'] }, // 音楽街：青みどりの海藻
+  shogyo: { grove: 0.3, open: 12, grass: 0.35, colors: ['#c0902a', '#b0882a', '#c8a040', '#a87a20'] }, // 商業街：明るい金色。道はすっきり
+  jutaku: { grove: 1.8, open: 5, grass: 1.35, colors: KELP.colors }, // 住宅街：昆布の森
+  odori: { grove: 1.0, open: 14, grass: 0.8, colors: ['#7a5e18', '#6e5a20', '#86601c', '#5e5018'] }, // 大通り：茶色の昆布
+};
+const seaOf = (x, z) => ZONE_SEA[zoneOf(TOWN.areaAt(x, z)).id] || ZONE_SEA.odori;
 const VENT = { n: [44, 18], per: 22, box: 96, rise: 16 };
 const CURRENT = new THREE.Vector2(0.85, 0.4); // 海の流れ（昆布・海草がなびく向き）
 const CELL = 64;
@@ -36,6 +47,7 @@ export function buildSeabed(scene, { mobile = false, streetscape = null } = {}) 
   const time = { value: 0 };
   const camU = { value: new THREE.Vector3() };
   const curU = { value: CURRENT.clone() };
+  const grassU = { base: { value: new THREE.Color(GRASS.base) }, tip: { value: new THREE.Color(GRASS.tip) } }; // 生活圏ごとの雰囲気（moods.js）で変わる
 
   // ---------- 生えていい場所 ----------
   const groundY = (x, z) => (TOWN.isInPlaza(x, z) ? 0.25 : TOWN.seabedY(x, z));
@@ -185,13 +197,16 @@ export function buildSeabed(scene, { mobile = false, streetscape = null } = {}) 
       const x = rand(E.xMin - 15, E.xMax + 15);
       const z = rand(E.zMin - 15, E.zMax + 15);
       const d = TOWN.distAt(x, z);
-      if (r() > 0.35 + 0.65 * Math.min(1, Math.max(0, (d - 4) / 14))) continue;
-      if (spotY(x, z, 3.5, 1.2) == null) continue;
+      const Z = seaOf(x, z);
       const inScene = !!embedAt(x, z, 0);
+      // 道のまん中には生やさない：壁から Z.open m 以上ひらけた所（空き地・広場のまわり・街の外）だけ
+      if (!inScene && d < Z.open) continue;
+      if (r() > Math.min(1, Z.grove * (0.35 + 0.65 * Math.min(1, Math.max(0, (d - 4) / 14))))) continue;
+      if (spotY(x, z, 3.5, 1.2) == null) continue;
       made++;
       const n = Math.round(rand(KELP.perGrove[0], KELP.perGrove[1]) * (mobile ? 0.7 : 1));
-      const rad = rand(2.5, 6.5);
-      const c0 = KELP.colors[Math.floor(r() * KELP.colors.length)];
+      const rad = Math.min(rand(2.5, 6.5), Math.max(2, d - 3)); // 林が道へはみ出さないように
+      const c0 = Z.colors[Math.floor(r() * Z.colors.length)];
       const first = stalks.length;
       for (let k = 0; k < n; k++) {
         const a = r() * Math.PI * 2;
@@ -201,7 +216,7 @@ export function buildSeabed(scene, { mobile = false, streetscape = null } = {}) 
         if (py == null) continue;
         const dd = inScene ? 3 : TOWN.distAt(px, pz);
         const h = Math.min(inScene ? 9 : KELP.height[1], rand(KELP.height[0], 9) + Math.min(dd, 22) * rand(0.2, 0.42));
-        col.set(r() < 0.75 ? c0 : KELP.colors[Math.floor(r() * KELP.colors.length)]).offsetHSL(rand(-0.02, 0.02), 0, rand(-0.06, 0.06));
+        col.set(r() < 0.75 ? c0 : Z.colors[Math.floor(r() * Z.colors.length)]).offsetHSL(rand(-0.02, 0.02), 0, rand(-0.06, 0.06));
         addStalk(px, py, pz, h, rand(0.8, 1.35), col.clone());
       }
       const mine = stalks.slice(first);
@@ -220,12 +235,13 @@ export function buildSeabed(scene, { mobile = false, streetscape = null } = {}) 
     for (let tries = 0; tries < want * 8 && made < want; tries++) {
       const f = fr[Math.floor(r() * fr.length)];
       const along = (r() - 0.5) * (f.len || 4);
-      const off = rand(1.0, 2.0);
+      const off = rand(0.6, 1.3); // 壁にそって（道のまん中へ出さない）
       const x = f.x - f.nz * along + f.nx * off;
       const z = f.z + f.nx * along + f.nz * off;
       if (spotY(x, z, 0.5, 0.35) == null) continue;
       const n = 1 + Math.floor(r() * 3);
-      const c0 = KELP.colors[Math.floor(r() * KELP.colors.length)];
+      const ZC = seaOf(x, z).colors;
+      const c0 = ZC[Math.floor(r() * ZC.length)];
       for (let k = 0; k < n; k++) {
         const px = x - f.nz * (k * 0.7) + f.nx * rand(-0.2, 0.2);
         const pz = z + f.nx * (k * 0.7) + f.nz * rand(-0.2, 0.2);
@@ -291,7 +307,9 @@ export function buildSeabed(scene, { mobile = false, streetscape = null } = {}) 
       // 草原：ところどころ（まだらに）。壁ぎわの帯にも少し
       let g = Math.max(0, Math.min(1, (n - 0.5) / 0.18)) * (0.45 + 0.55 * Math.min(1, d / 10));
       if (d < 2.4) g = Math.max(g, 0.55 * Math.max(0, Math.min(1, (n - 0.3) / 0.2)));
-      mapData[o] = g;
+      // 道：車道（壁から 2.8〜10m）は、アスファルトの割れ目に少しだけ（道の形が見えるように）。広い空き地はそのまま
+      if (!E && d >= 2.8 && d < 10) g *= 0.12 + 0.88 * Math.max(0, (d - 8) / 2);
+      mapData[o] = Math.min(1, g * (E ? 1 : seaOf(x, z).grass));
       mapData[o + 2] = d > 3 ? 1 : 0;
     }
   }
@@ -373,7 +391,7 @@ export function buildSeabed(scene, { mobile = false, streetscape = null } = {}) 
     geo.instanceCount = N;
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, mapU, { uT: time, uCam: camU, uCur: curU, uBox: { value: GRASS.box }, uBase: { value: new THREE.Color(GRASS.base) }, uTip: { value: new THREE.Color(GRASS.tip) } });
+      Object.assign(sh.uniforms, mapU, { uT: time, uCam: camU, uCur: curU, uBox: { value: GRASS.box }, uBase: grassU.base, uTip: grassU.tip });
       sh.vertexShader =
         'attribute vec4 aOff;\nattribute float aPh;\nuniform float uT;\nuniform vec3 uCam;\nuniform vec2 uCur;\nuniform float uBox;\nvarying float vGY;\nvarying float vGV;\n' +
         MAP_GLSL +
@@ -479,6 +497,7 @@ export function buildSeabed(scene, { mobile = false, streetscape = null } = {}) 
   return {
     group,
     kelpCount: stalks.length,
+    moodU: grassU,
     groves,
     // 昆布 1 本（groves[].tips の 1 つ）の先が、いまどこにあるか（昆布のシェーダーと同じ式）
     kelpTip(out, s, t) {

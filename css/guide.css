@@ -1,0 +1,105 @@
+/* =============================================================
+   操作説明（js/ui/guide.js）— 夜海不夜城の画面に合わせる：暗い海のガラス・白い細線・水色、押す所はピンクで光る
+   ============================================================= */
+#guide-modal { z-index: 60; }
+.modal-box.guide-box {
+  width: min(1180px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 18px 22px 14px;
+  background: linear-gradient(180deg, rgba(6, 28, 44, 0.94), rgba(4, 18, 34, 0.96));
+  border: 1px solid rgba(159, 246, 238, 0.45);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06) inset, 0 20px 60px rgba(0, 8, 16, 0.6);
+}
+.guide-head { display: flex; align-items: center; gap: 18px; }
+.guide-head h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0.2em; color: #fff; text-shadow: 0 0 12px rgba(159, 246, 238, 0.5); }
+.guide-pre { margin: 0 0 2px; font: 10px/1 var(--mono); letter-spacing: 0.35em; color: var(--yk-aqua); }
+.guide-close { margin-left: auto; }
+.guide-modes { display: flex; gap: 6px; }
+.guide-modes[hidden] { display: none; }
+.guide-mode {
+  font: 13px/1 var(--font); letter-spacing: 0.12em; color: #d8f4ee;
+  background: transparent; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 999px;
+  padding: 8px 14px; cursor: pointer;
+}
+.guide-mode:hover { border-color: #fff; color: #fff; }
+.guide-mode[aria-selected='true'] { background: var(--yk-aqua); border-color: var(--yk-aqua); color: #04222c; font-weight: 600; }
+
+.guide-stage { margin: 6px 0 4px; min-height: 300px; }
+.guide-svg { display: block; width: 100%; height: auto; }
+
+/* コントローラーの絵 */
+.gp-body { fill: rgba(8, 40, 56, 0.9); stroke: #f9fff9; stroke-width: 2; }
+.gp-trig { fill: rgba(159, 246, 238, 0.1); stroke: rgba(255, 255, 255, 0.7); stroke-width: 1.5; }
+.gp-well { fill: rgba(0, 12, 20, 0.6); stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.2; }
+.gp-cap { fill: rgba(159, 246, 238, 0.08); stroke: var(--yk-aqua); stroke-width: 1.8; }
+.gp-small { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.2; }
+.gp-dot { fill: rgba(159, 246, 238, 0.5); }
+.gp-mark { stroke: var(--yk-aqua); stroke-width: 2; fill: none; }
+.gp-letter { fill: #f9fff9; font: 600 14px var(--mono); text-anchor: middle; }
+.gp .hot.gp-trig, .gp .hot > .gp-cap, .gp .hot.gp-cap, .gp .hot.gp-dot { fill: rgba(255, 90, 176, 0.45); stroke: #ff5ab0; filter: drop-shadow(0 0 6px #ff5ab0); }
+
+/* 線 */
+.gline { fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 1.3; }
+.gdot { fill: #f9fff9; }
+.gline.hot { stroke: #ff5ab0; stroke-width: 2; }
+.gdot.hot { fill: #ff5ab0; }
+
+/* 札 */
+.gcard { cursor: default; }
+.gcard-bg { fill: rgba(4, 30, 42, 0.85); stroke: rgba(255, 255, 255, 0.22); stroke-width: 1; }
+.gcard-edge { stroke: var(--yk-aqua); stroke-width: 3; }
+.gcard:hover .gcard-bg { stroke: #ff5ab0; fill: rgba(40, 10, 40, 0.8); }
+.gcard:hover .gcard-edge { stroke: #ff5ab0; }
+.gcard-ja { fill: #fff; font: 600 17px var(--font); letter-spacing: 0.06em; }
+.gcard-en { fill: rgba(159, 246, 238, 0.85); font: 9.5px var(--mono); letter-spacing: 0.25em; }
+.gb-c { fill: rgba(159, 246, 238, 0.12); stroke: var(--yk-aqua); stroke-width: 1.6; }
+.gb-m { fill: none; stroke: var(--yk-aqua); stroke-width: 2; }
+.gb-f { fill: var(--yk-aqua); }
+.gb-t { fill: #fff; font-family: var(--mono); font-weight: 600; text-anchor: middle; }
+
+/* キーボード・タッチ */
+.guide-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 16px 6px 8px; }
+.guide-col h3 { margin: 0 0 10px; font-size: 13px; font-weight: 500; letter-spacing: 0.3em; color: var(--yk-aqua); border-bottom: 1px solid rgba(159, 246, 238, 0.35); padding-bottom: 6px; }
+.guide-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.12); }
+.guide-kbds { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; min-width: 92px; }
+.guide-kbds kbd {
+  font: 600 13px/1 var(--mono); color: #fff;
+  min-width: 24px; padding: 6px 6px; text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.7); border-bottom-width: 3px; border-radius: 5px;
+  background: rgba(159, 246, 238, 0.08);
+}
+.guide-kbds kbd.wide { font-family: var(--font); font-size: 12px; font-weight: 500; }
+.guide-keys.touch .guide-kbds kbd { border-radius: 999px; border-bottom-width: 1px; }
+.guide-kbds .or { color: rgba(255, 255, 255, 0.5); font-size: 11px; }
+.guide-row .what { color: #e6fbf6; font-size: 14px; letter-spacing: 0.02em; }
+
+/* 下のタブ */
+.guide-tabs { display: flex; justify-content: center; gap: 12px; margin-top: 8px; }
+.guide-tab {
+  display: flex; align-items: center; gap: 8px;
+  font: 13px/1 var(--font); letter-spacing: 0.12em; color: #d8f4ee;
+  background: transparent; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px;
+  padding: 9px 16px; cursor: pointer;
+}
+.guide-tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.guide-tab:hover { border-color: #fff; color: #fff; }
+.guide-tab[aria-selected='true'] { color: #04222c; background: var(--yk-aqua); border-color: var(--yk-aqua); font-weight: 600; }
+.guide-foot { margin: 8px 0 0; text-align: right; font: 11px var(--mono); letter-spacing: 0.2em; color: rgba(255, 255, 255, 0.55); }
+.guide-foot .gp-only { display: none; }
+body.gp .guide-foot .gp-only { display: inline; }
+body.gp .guide-foot .kb-only { display: none; }
+.guide-foot span { border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 4px; padding: 1px 5px; margin-right: 4px; color: #fff; }
+
+/* タイトルの「操作説明」 */
+.title-guide { margin-top: 14px; font-size: 13px; letter-spacing: 0.2em; }
+
+@media (max-width: 760px) {
+  .modal-box.guide-box { padding: 12px; }
+  .guide-head { flex-wrap: wrap; gap: 10px; }
+  .guide-modes { order: 3; width: 100%; overflow-x: auto; }
+  .guide-keys { grid-template-columns: 1fr; }
+  .guide-stage { overflow-x: auto; }
+  .guide-svg { min-width: 860px; } /* 細い画面では、コントローラーの絵は横にスクロール（字が小さくなりすぎないように） */
+  .guide-tab span { display: none; }
+}

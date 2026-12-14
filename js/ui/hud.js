@@ -6,7 +6,6 @@ import { genresWithFacilities, GENRE_LIST, genreOfArea } from '../world/landmark
 import { createToolbar, makeButton, icon } from './yk-buttons.mjs';
 import { RESIDENTS } from '../data/residents.js';
 
-const CREATURES_SPEAK = false; // 生き物のセリフを画面に出すか（creature.js の同じ名前のスイッチと合わせる）
 import { TownMap } from './minimap.js';
 import { YakaiNeonUI } from './neon.js';
 
@@ -66,12 +65,13 @@ export class Hud {
     $('title').addEventListener('click', () => h.onStart());
     // 左下：探索のボタン（夜海不夜城のボタン素材。白い細線と線画アイコン）
     this.toolbar = createToolbar($('hud-explore'), {
-      show: ['areas', 'map', 'book', 'home', 'sound', 'fullscreen'],
+      show: ['areas', 'map', 'book', 'home', 'help', 'sound', 'fullscreen'],
       handlers: {
         areas: () => h.onOpenMap('list'),
         map: () => h.onOpenMap('map'),
         book: () => h.onOpenZukan(),
         home: () => h.onHub(),
+        help: () => h.onGuide?.(),
         sound: () => h.onSound(),
         fullscreen: () => toggleFullscreen(),
       },
@@ -105,13 +105,6 @@ export class Hud {
       h.onDoor();
     });
     // 街の住人のパネル
-    $('rs-back').addEventListener('click', () => h.onResBack());
-    $('rs-foods').appendChild(makeButton('feed', { label: '餌をあげる', sub: 'FEED', kind: 'plain', onClick: (e) => {
-      e.stopPropagation();
-      h.onFeedResident();
-    } }));
-    $('btn-photo').addEventListener('click', () => h.onPhoto());
-    $('btn-back').addEventListener('click', () => h.onBack());
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => this.closeModals()));
     document.querySelectorAll('.modal').forEach((m) =>
       m.addEventListener('click', (e) => {
@@ -124,7 +117,7 @@ export class Hud {
 
     $('movepad').classList.remove('hidden');
 
-    this.buildFoodRow();
+    this.buildActions();
 
     // 右上のミニマップ（クリックでエリアマップ）と、エリアマップの大きな地図（クリックでそのエリアへ）
     this.minimap = new TownMap($('minimap'), { radar: true });
@@ -156,14 +149,48 @@ export class Hud {
     if (!$('map-modal').classList.contains('hidden')) this.bigmap.draw(state);
   }
 
-  // ---------- エサ：観察パネルの「餌をあげる」（エサを選ぶパネルを開く → 観察している子にあげる） ----------
-  buildFoodRow() {
-    const row = $('food-row');
-    row.innerHTML = '';
-    row.appendChild(makeButton('feed', { label: '餌をあげる', sub: 'FEED', kind: 'plain', onClick: (e) => {
-      e.stopPropagation();
-      this.h.onFeedObserve();
-    } }));
+  // ---------- 観察パネル・住人のパネルのボタン ----------
+  //  はじめて見つけた子だけ「発見する」（押すと図鑑に登録）。その下に「餌をあげる」「撮影」「もどる」
+  buildActions() {
+    const h = this.h;
+    const mk = (row, list) => {
+      const el = $(row);
+      el.innerHTML = '';
+      const out = {};
+      for (const [name, opts] of list) {
+        const b = makeButton(name, { ...opts, onClick: (e) => {
+          e.stopPropagation();
+          opts.onClick();
+        } });
+        b.classList.add(`act-${name}`);
+        el.appendChild(b);
+        out[name] = b;
+      }
+      return out;
+    };
+    this.obsBtns = mk('obs-actions', [
+      ['discover', { onClick: () => h.onDiscover() }],
+      ['feed', { key: 'X', onClick: () => h.onFeedObserve() }],
+      ['photo', { onClick: () => h.onPhoto() }],
+      ['back', { label: 'もどる', key: 'Esc', onClick: () => h.onBack() }],
+    ]);
+    this.rsBtns = mk('rs-actions', [
+      ['discover', { onClick: () => h.onDiscoverResident() }],
+      ['feed', { key: 'X', onClick: () => h.onFeedResident() }],
+      ['photo', { onClick: () => h.onPhotoResident() }],
+      ['back', { label: 'もどる', key: 'Esc', onClick: () => h.onResBack() }],
+    ]);
+    this.setDiscover('obs', false);
+    this.setDiscover('rs', false);
+  }
+  // 「発見する」ボタンを出す・消す（which：'obs' 観察パネル ／ 'rs' 住人のパネル）
+  setDiscover(which, on) {
+    const b = (which === 'obs' ? this.obsBtns : this.rsBtns)?.discover;
+    if (b) b.hidden = !on;
+    // 発見する前は、名前は「？？？」
+    if (which === 'obs' && this.observing) $('obs-name').textContent = on ? '？？？' : this.observing.data.name;
+    if (which === 'rs' && this.rsRes) $('rs-name').textContent = on ? '？？？' : this.rsRes.name;
+    $(which === 'obs' ? 'observe' : 'resident').classList.toggle('undiscovered', !!on);
   }
 
   // 下のバーの「エサ」ボタン：パネルが開いているあいだ押された見た目に
@@ -315,17 +342,8 @@ export class Hud {
   }
 
   // ---------- 吹き出し ----------
-  say(c, text) {
-    if (!CREATURES_SPEAK) return; // 生き物は話さない（吹き出し・会話ウィンドウを出さない）
-    // 観察中の子のセリフは、パネルの会話ウィンドウに出す
-    if (this.observing === c) return this.typeInto($('obs-say'), text, true);
-    const b = $('bubble');
-    b.innerHTML = `<span class="who">${esc(c.data.name)}</span><span class="txt"></span>`;
-    b.classList.remove('hidden');
-    this.bubbleCreature = c;
-    this.bubbleTimer = 3.2 + text.length * 0.08;
-    this.typeInto(b.querySelector('.txt'), text);
-  }
+  // 生き物は喋らない：セリフの吹き出しは出さない
+  say() {}
 
   // 1文字ずつ出す
   typeInto(el, text, unhide = false) {
@@ -458,6 +476,7 @@ export class Hud {
     $('observe').classList.add('hidden');
     $('resident').classList.remove('hidden');
     $('hud-explore').classList.add('hidden');
+    $('movepad').classList.add('hidden'); // 移動パッドがパネルに重ならないように
     this.setContext(null);
     $('rs-say').classList.add('hidden');
     this.updateResident(info);
@@ -465,7 +484,8 @@ export class Hud {
 
   updateResident({ res, aff, knowFood }) {
     const sp = res.species;
-    $('rs-name').textContent = `${res.name}`;
+    this.rsRes = res;
+    if (!$('resident').classList.contains('undiscovered')) $('rs-name').textContent = `${res.name}`;
     $('rs-sub').textContent = `${sp.name}　・　${res.trait.label}`;
     const rar = $('rs-rarity');
     rar.textContent = res.rarity.id === 'common' ? '' : `${res.rarity.mark} ${res.rareKind ? res.rareKind.label : res.rarity.label}`;
@@ -493,6 +513,7 @@ export class Hud {
   hideResident() {
     $('resident').classList.add('hidden');
     $('hud-explore').classList.remove('hidden');
+    $('movepad').classList.remove('hidden');
   }
 
   // ---------- 図鑑（ネオンUI） ----------

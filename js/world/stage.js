@@ -31,7 +31,7 @@ export const LOCATIONS = [
   { id: 'outdoor', indoor: false, maxY: 100, fog: 0.0078, sky: ['#a4ecf4', '#4f93a2', 3.5] }, // 外：透明感のある青と水色。霧は薄く、150m 先の建物までうっすら見える
   { id: 'snack', file: 'snack', area: 'snack', indoor: true, offset: [3000, 0, 0], maxY: 2.5, fog: 0.04, sky: ['#7a5a48', '#120a08', 0.55], spawn: { x: 0, z: 2.0, yaw: 0 } },
   // ラッコの配信部屋：住宅街のマンションのドアから入る（窓の無い部屋なので、ドアは手前の壁に）
-  { id: 'streamer', file: 'streamer', area: 'jutaku', indoor: true, offset: [5000, 0, 0], maxY: 3.4, fog: 0.03, sky: ['#3a5a8a', '#080a14', 0.5], spawn: { x: 1.5, z: 2.2, yaw: 0 } },
+  { id: 'streamer', file: 'streamer', area: 'jutaku', indoor: true, offset: [5000, 0, 0], maxY: 3.4, fog: 0.03, sky: ['#3a5a8a', '#080a14', 0.5], spawn: { x: 1.5, z: 1.8, yaw: 0 } },
 ];
 
 // ---------- 街に埋めこむシーン ----------
@@ -133,7 +133,7 @@ export function exteriorTop(x, z, margin = 0) {
 export const DOORS = [
   { area: 'snack', loc: 'snack', icon: '酒', label: 'スナック花月', sign: 'スナック花月', color: '#ffb060', embed: 'alley', at: { x: -2.66, z: -4.62, nx: 1, nz: 0 }, inside: { x: 0, z: 3.18 } },
   // ラッコの配信部屋：公園の東の空き地に建てた外観（EXTERIORS の otter_live。Yakai_Otter_Exterior.blend）の ENTRANCE から入る。看板・ドアは建物についているので、ネオンの枠は付けない（plain）
-  { area: 'jutaku', loc: 'streamer', icon: '▶', label: 'ラッコの配信部屋', sign: '配信中', color: '#ff4a6a', plain: true, at: { x: -270.2, z: -262.76, nx: -1, nz: 0 }, inside: { x: 1.5, z: 2.6 } },
+  { area: 'jutaku', loc: 'streamer', icon: '▶', label: 'ラッコの配信部屋', sign: '配信中', color: '#ff4a6a', plain: true, wall: true, at: { x: -270.2, z: -262.76, nx: -1, nz: 0 }, inside: { x: 1.5, z: 2.3 } }, // wall：部屋の手前に壁とドアがある（ドアに向かって泳げば外へ）
 ];
 
 // ---------- 生き物のたまり場 ----------
@@ -948,7 +948,10 @@ export async function loadStage(scene, { mobile = false } = {}) {
     STAGE.embeds[def.id] = E;
   }
   // 街の地図を書きかえる（シーンの場所の建物を消す）→ そのあと、シーンの外まわりを街の地図で埋めて仕上げる
-  TOWN.carve(Object.values(STAGE.embeds).map((E) => ({ aabb: E.aabb, sample: E.sample })));
+  // 道の整理で埋めない所：街に建てた外観（ラッコの配信部屋）と、街の壁にあるドアの前
+  const keep = [...EXTERIORS.map((X) => ({ x: X.x, z: X.z, r: 14 })), ...DOORS.filter((d) => !d.embed).map((d) => ({ x: d.at.x, z: d.at.z, r: 10 }))];
+  TOWN.carve(Object.values(STAGE.embeds).map((E) => ({ aabb: E.aabb, sample: E.sample })), keep);
+  console.info('[town] 道の整理', TOWN.TIDY.result);
   for (const E of Object.values(STAGE.embeds)) {
     E.nav.openOutside((lx, lz) => {
       const w = E.view.world(lx, lz);

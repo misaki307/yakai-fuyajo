@@ -35,6 +35,7 @@ import './ui/food-picker.js'; // エサを選ぶパネル（Yakai_Food_UI。wind
 import { PLAZAS, inEmbed, nearestOpen, districtOf } from './world/town.js';
 import * as TOWN from './world/town.js';
 import { buildWater, fogColorFor } from './world/water.js';
+import { makeMood, stepMood } from './world/moods.js'; // 生活圏ごとの海の雰囲気（水の色・光・海底の草）
 import { buildMoonlight, MOON_DIR, SURFACE_Y } from './world/moonlight.js';
 import { buildWayfinding, placeHub, HUB_COLOR } from './world/wayfind.js';
 import { buildNeonField } from './world/neonfield.js';
@@ -45,6 +46,7 @@ import { SaveData } from './game/save.js';
 import { Input, CameraRig, bindMovePad } from './game/controls.js';
 import { Diver } from './game/diver.js';
 import { Hud, toggleFullscreen } from './ui/hud.js';
+import { ControlsGuide } from './ui/guide.js';
 
 const params = new URLSearchParams(location.search);
 const KIOSK = params.has('kiosk');
@@ -80,7 +82,7 @@ const skyMat = new THREE.ShaderMaterial({
     uCam: { value: new THREE.Vector3() },
     uSurf: { value: SURFACE_Y },
     uMoon: { value: MOON_DIR.clone() },
-    uShimmer: { value: 1.35 }, // 水面の月明かりのゆらぎの強さ
+    uShimmer: { value: 1.55 }, // 水面の月明かりのゆらぎの強さ
   },
   vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
@@ -131,6 +133,14 @@ const skyMat = new THREE.ShaderMaterial({
         float face = 0.35 + 0.65 * pow(max(dot(d, uMoon), 0.0), 2.0);
         float glowL = (ck * 0.42 + mottle * 0.45 + ck * mottle * 0.8) * face * (0.6 + 0.4 * win);
         surf += vec3(0.62, 0.86, 1.0) * glowL * uShimmer;
+        // 波のてっぺんで、月明かりがキラキラまたたく
+        vec2 gq = Q * 0.33;
+        vec2 gc = floor(gq);
+        float gh = fract(sin(dot(gc, vec2(127.1, 311.7))) * 43758.5453);
+        vec2 gf = fract(gq) - 0.5 - (vec2(fract(gh * 7.3), fract(gh * 13.1)) - 0.5) * 0.5;
+        float gtw = pow(max(0.0, sin(uTime * (1.4 + gh * 3.0) + gh * 50.0)), 24.0);
+        float glint = step(0.62, gh) * gtw * exp(-dot(gf, gf) * 70.0);
+        surf += vec3(1.0, 0.98, 0.9) * glint * 2.6 * face * (0.4 + ck) * uShimmer;
         // 遠くの海面は水の色にとける
         float vis = exp(-pow(t * 0.0036, 2.0));
         c = mix(c, surf, vis * smoothstep(0.02, 0.12, d.y));
@@ -208,7 +218,7 @@ const signboards = await buildSignboards(scene, { mobile: TOUCH }); // ビルの
 const stickers = await buildStickers(scene, streetscape, { mobile: TOUCH }); // 電柱・標識・自販機・壁のステッカー
 // ネオンの光の地図：看板とお店の入口の光の色を、砂・岩・サンゴ・地面にうつす（neonfield.js）
 {
-  const lights = [...signboards.lights];
+  const lights = [...signboards.lights, ...(streetscape.neonLights || [])];
   for (const f of FACILITIES) if (f.entry) lights.push({ x: f.entry.x + f.entry.nx * 2, z: f.entry.z + f.entry.nz * 2, color: new THREE.Color(f.genre.color), k: 1.3, r: 9 });
   buildNeonField(lights, { x0: TOWN.GRID.x0, z0: TOWN.GRID.z0, w: TOWN.GRID.w, h: TOWN.GRID.h });
 }
@@ -292,14 +302,28 @@ const hud = new Hud(
     onDoor: () => doorPrompt && doorPrompt.go(),
     onFood: dropFood,
     onFeed: () => openFoodPicker('throw'),
+    onGuide: () => openGuide(),
     onFeedObserve: () => openFoodPicker('observe'),
     onFeedResident: () => openFoodPicker('resident'),
+    onDiscover: () => discoverObserved(),
+    onDiscoverResident: () => discoverResident(),
+    onPhotoResident: () => residentPhoto(),
     onCancelAim: () => cancelAim(),
     onPhoto: takePhoto,
     onBack: leaveObserve,
   },
   { touch: TOUCH },
 );
+// 操作説明（js/ui/guide.js）：開いたときの見せ方は、コントローラーがつながっていればコントローラー、スマホならタッチ
+const guide = new ControlsGuide({ touch: TOUCH });
+function openGuide(device, mode) {
+  if (guide.isOpen && !device) return guide.close();
+  guide.open(device || (padHints ? 'pad' : TOUCH ? 'touch' : 'keys'), mode || (observed ? 'observe' : 'swim'));
+}
+document.getElementById('btn-guide').addEventListener('click', (e) => {
+  e.stopPropagation();
+  openGuide();
+});
 hud.setFound(save.discoveredCount, CREATURES.length);
 hud.setClock(hour);
 // ミッション（左上の札）：見つける・一緒に泳ぐ・エサ・散歩。達成すると次が出る（js/game/missions.js）
@@ -324,12 +348,40 @@ function inFacility(f, p) {
   return !!E && E.view.contains(p.x, p.z, 0);
 }
 hud.setExploreVisible(false); // タイトル中は隠す
+// ---------- 効果音（ambience.fx）：ボタン・パネルをひらく ----------
+// 画面のボタン（押せる所）を押すと、小さな泡の音
+document.addEventListener(
+  'click',
+  (e) => {
+    if (!started) return;
+    let el = e.target;
+    for (let k = 0; el && el !== document.body && k < 5; k++, el = el.parentElement) {
+      if (el.matches?.('button, a, [role="button"]') || getComputedStyle(el).cursor === 'pointer') {
+        ambience.fx('ui');
+        return;
+      }
+    }
+  },
+  true,
+);
+for (const fn of ['openMap', 'openZukan']) {
+  const orig = hud[fn].bind(hud);
+  hud[fn] = (...a) => {
+    ambience.fx('open');
+    return orig(...a);
+  };
+}
 hud.loaded();
 hud.setSound(ambience.on);
 // 道中のできごと：泳いでいると、ときどき目の前で何かが起きる（魚の川・頭上の影・泡の噴き出し・夜光虫・クラゲの群れ）
 const encounters = buildEncounters(scene, { mobile: TOUCH, sealife, jellyfish, hud, ambience });
 encounters.setViewport(pipe.lowSize.h);
 // エリアマップを開く（お店ごとの、まだ見つけていない生き物の数つき）
+// 称号の知らせ（音つき。出会いの音のあとに少し遅れて）
+function titleToast(text) {
+  hud.toast(text);
+  setTimeout(() => ambience.fx('title'), 900);
+}
 function openAreaMap(mode = 'map') {
   const facCounts = {};
   for (const f of FACILITIES) facCounts[f.id] = creaturesIn(f).filter((c) => !save.isDiscovered(c.data.id)).length;
@@ -400,15 +452,31 @@ function openResident(a) {
   a.hold = true;
   hud.setHover(null);
   const r = a.res;
+  hud.showResident(resInfo()); // 住人は話さない（セリフは出さない。ようすは説明の文とハートで）
+  // はじめて会った住人は「発見する」ボタンを出す（押すと図鑑に登録）
+  hud.setDiscover('rs', !save.isMet(r.id));
+  if (save.isMet(r.id)) diver.setMood('happy');
+}
+function discoverResident() {
+  if (!resident) return;
+  const r = resident.res;
   if (save.meet(r.id)) {
     diver.setMood('surprised', 1.4);
     const rare = r.rarity.id === 'rare' || r.rarity.id === 'legend';
+    ambience.fx(rare ? 'rare' : 'meet');
     hud.toast(rare ? `${r.rarity.mark} ${r.rareKind ? r.rareKind.label : r.rarity.label}の${r.species.name}に出会った！　${r.name}` : `住人に出会った：${r.name}（${r.species.name}）`);
-    if (r.rarity.id === 'rare' && save.addTitle('レアハンター')) hud.toast('称号：「レアハンター」');
-    if (r.rarity.id === 'legend' && save.addTitle('ひかりを見た者')) hud.toast('称号：「ひかりを見た者」');
-    for (const t of TITLES) if (save.metCount >= t.n && save.addTitle(t.label)) hud.toast(`称号：「${t.label}」　出会った住人 ${save.metCount}`);
-  } else diver.setMood('happy');
-  hud.showResident(resInfo()); // 住人は話さない（セリフは出さない。ようすは説明の文とハートで）
+    if (r.rarity.id === 'rare' && save.addTitle('レアハンター')) titleToast('称号：「レアハンター」');
+    if (r.rarity.id === 'legend' && save.addTitle('ひかりを見た者')) titleToast('称号：「ひかりを見た者」');
+    for (const t of TITLES) if (save.metCount >= t.n && save.addTitle(t.label)) titleToast(`称号：「${t.label}」　出会った住人 ${save.metCount}`);
+    pipe.triggerFlash();
+  }
+  hud.setDiscover('rs', false);
+}
+function residentPhoto() {
+  if (!resident) return;
+  pipe.triggerFlash();
+  ambience.fx('photo');
+  hud.toast(`撮影：${resident.res.name}（${resident.res.species.name}）を記録した`);
 }
 function resInfo() {
   const r = resident.res;
@@ -498,7 +566,12 @@ const input = new Input(canvas, {
     else hud.setHover(null);
   },
   key(code) {
+    if (code === 'KeyH') return openGuide(); // 操作説明（タイトルでも）
     if (!started) {
+      if (guide.isOpen) {
+        if (code === 'Escape') guide.close();
+        return;
+      }
       if (code === 'Enter' || code === 'Space') start();
       return;
     }
@@ -510,7 +583,17 @@ const input = new Input(canvas, {
     }
     if (code === 'KeyG' && rig.mode === 'explore' && !demo) dropFood(lastFood); // さっきのエサを、もう一度投げる
     if (code === 'KeyM') openAreaMap();
-    if (code === 'KeyE' && contextNow?.go) contextNow.go(); // 観察する・入る
+    if (code === 'KeyE') {
+      // 観察中・住人のパネル：「発見する」　探索中：観察する・入る
+      if (observed && !save.isDiscovered(observed.data.id)) discoverObserved();
+      else if (resident && !save.isMet(resident.res.id)) discoverResident();
+      else if (!observed && !resident && contextNow?.go) contextNow.go();
+    }
+    if (code === 'KeyX' && (observed || resident) && !hud.modalOpen) openFoodPicker(observed ? 'observe' : 'resident');
+    if (code === 'KeyC') {
+      if (observed) takePhoto();
+      else if (resident) residentPhoto();
+    }
     if (code === 'KeyJ') hud.openZukan(CREATURES, save);
     if (code === 'KeyZ') hud.openZukan(CREATURES, save);
     if (code === 'KeyF') toggleFullscreen();
@@ -524,7 +607,7 @@ bindMovePad(document.getElementById('movepad'), input, anyInput); // 画面の�
 //        十字キー ↑ ミッションの札をひらく・たたむ ／ ← エリア ／ → マップ ／ ↓ 広場へ
 //        A 観察する・入る（近くに何もなければ、画面のまんなかの生き物・住人を観察） ／ B やめる
 //        X エサ ／ Y 図鑑 ／ ＋ マップ ／ − さっきのエサをもう一度
-//  観察：スティック 回り込む ／ A（押しているあいだ）なでる ／ X エサをあげる ／ R・L 寄る・離れる ／ − 写真 ／ B 戻る
+//  観察：スティック 回り込む ／ A まだ見つけていない子は「発見する」、見つけた子は（押しているあいだ）なでる ／ X エサをあげる ／ R・L 寄る・離れる ／ − 写真 ／ B 戻る
 //  図鑑・マップ・エサ・住人のパネル：十字キー（左スティック）でボタンを選ぶ ／ R・ZR で右、L・ZL で左のボタンへ ／ A 押す ／ B 閉じる ／ 右スティック スクロール
 //  タイトル：A か ＋ で潜る
 const pad = new Gamepad();
@@ -565,7 +648,15 @@ function gamepadFrame(dt) {
   if (pad.active) anyInput();
   const P = (n) => pad.pressed(n);
   if (!started) {
-    if (P('a') || P('plus')) start();
+    // タイトル：A・＋ で潜る ／ 左スティック押しこみ・− で操作説明（B で閉じる）
+    if (guide.isOpen) {
+      if (P('b') || P('ls') || P('minus')) guide.close();
+      else if (P('a') || P('plus')) {
+        guide.close();
+        start();
+      }
+    } else if (P('ls') || P('minus')) openGuide('pad');
+    else if (P('a') || P('plus')) start();
     return;
   }
   // メニュー（図鑑・マップ・エサ・住人）
@@ -575,6 +666,7 @@ function gamepadFrame(dt) {
     padScope = scope;
   }
   if (scope) {
+    if (P('ls') && guide.isOpen) return guide.close();
     padFocus.keep(scope);
     const T = (...ns) => ns.some((n) => pad.tick(n));
     // R・ZR は右のボタンへ、L・ZL は左のボタンへ（十字キーの左右と同じ）
@@ -588,10 +680,12 @@ function gamepadFrame(dt) {
   if (demo) return;
   if (rig.mode === 'observe' && observed) {
     rig.dragOrbit((pad.rx + pad.lx) * 260 * dt, (pad.ry + pad.ly) * 200 * dt);
-    if (pad.held('a')) observed.pet(dt * 5, clock);
+    if (P('a') && !save.isDiscovered(observed.data.id)) discoverObserved(); // まだ見つけていない子：A で「発見する」
+    else if (pad.held('a')) observed.pet(dt * 5, clock);
     if (pad.held('r') || pad.held('zr')) rig.zoom(-dt * 4);
     if (pad.held('l') || pad.held('zl')) rig.zoom(dt * 4);
     if (P('b')) leaveObserve();
+    else if (P('ls')) openGuide('pad', 'observe');
     else if (P('x')) openFoodPicker('observe');
     else if (P('minus')) takePhoto();
     else if (P('y')) hud.openZukan(CREATURES, save);
@@ -625,6 +719,7 @@ function gamepadFrame(dt) {
   else if (P('plus')) openAreaMap();
   else if (P('minus')) dropFood(lastFood);
   else if (P('rs')) missions.guide(0); // 右スティック押しこみ：ミッション（いちばん上）へ案内
+  else if (P('ls')) openGuide('pad', 'swim'); // 左スティック押しこみ：操作説明
   // 十字キー：↑ ミッションの札をひらく・たたむ ／ ← エリア ／ → マップ ／ ↓ 広場へ
   else if (P('up')) missions.toggle();
   else if (P('left')) openAreaMap('list');
@@ -698,7 +793,7 @@ function updateSonar(dt) {
 }
 
 // コントローラーがつながっているあいだは、下のボタンの「キー」の印をコントローラーのボタンに変える
-const PAD_KEYS = { areas: '←', map: '＋', book: 'Y', home: '↓', feed: 'X' };
+const PAD_KEYS = { areas: '←', map: '＋', book: 'Y', home: '↓', feed: 'X', help: 'LS' };
 let padHints = false;
 function setPadHints(on) {
   if (on === padHints) return;
@@ -738,21 +833,33 @@ function enterObserve(c) {
   rig.enterObserve(c);
   hud.setHover(null);
   if (demo) return; // 自動観察中は図鑑に記録しない
+  ambience.fx('observe');
   hud.showObserve(c);
-  // 同じ種類をもう見つけていれば「新しい個体」、はじめてなら「新種」
-  const knownSpecies = CREATURES.some((d) => d.species === c.data.species && d.id !== c.data.id && save.isDiscovered(d.id));
   diver.setMood('happy');
-  if (save.discover(c.data.id)) {
-    diver.setMood('surprised', 1.8);
-    hud.toast(knownSpecies ? `新しい個体を発見！　${c.data.name}` : `新種発見！　${c.data.name}`);
-    hud.setFound(save.discoveredCount, CREATURES.length);
-    c.emote('bang');
-  }
-  missions.event('observe', c); // 見つける・観察のミッション
+  // まだ見つけていない子は「発見する」ボタンを出す（押すと図鑑に登録）
+  hud.setDiscover('obs', !save.isDiscovered(c.data.id));
+  if (save.isDiscovered(c.data.id)) missions.event('observe', c); // 見つける・観察のミッション
   if (!c.isAwake(hour)) {
     noteFor(c, 'sleep');
-    c.say('sleepy');
-  } else if (Math.random() < 0.7) c.say('greet');
+  }
+}
+
+// 観察パネルの「発見する」：図鑑に登録する。同じ種類をもう見つけていれば「新しい個体」、はじめてなら「新種」
+function discoverObserved() {
+  const c = observed;
+  if (!c || demo) return;
+  const knownSpecies = CREATURES.some((d) => d.species === c.data.species && d.id !== c.data.id && save.isDiscovered(d.id));
+  if (save.discover(c.data.id)) {
+    diver.setMood('surprised', 1.8);
+    ambience.fx('discover');
+    pipe.triggerFlash();
+    hud.toast(knownSpecies ? `新しい個体を発見！　${c.data.name}` : `新種発見！　${c.data.name}`);
+    hud.setFound(save.discoveredCount, CREATURES.length);
+    hud.updateObserve?.(c);
+    c.emote('bang');
+  }
+  hud.setDiscover('obs', false);
+  missions.event('observe', c); // 見つける・観察のミッション
 }
 
 function leaveObserve() {
@@ -768,6 +875,7 @@ function leaveObserve() {
 function takePhoto() {
   if (!observed) return;
   pipe.triggerFlash();
+  ambience.fx('photo');
   observed.emote('star');
   noteFor(observed, 'photo');
   hud.toast(`撮影：${observed.data.name}を記録した`);
@@ -775,13 +883,12 @@ function takePhoto() {
 
 // ---------- 生き物からの知らせ ----------
 function onEvent(c, type, payload) {
-  if (type === 'say') {
-    // 観察中の子か、近くにいる子のセリフだけ出す
-    if (c === observed || (!observed && c.group.visible && c.group.position.distanceTo(camera.position) < 7)) hud.say(c, payload);
-  } else if (type === 'note') {
+  // 生き物は喋らない（'say' の知らせは来ない）
+  if (type === 'note') {
     noteFor(c, payload);
   } else if (type === 'ate') {
     if (!demo) missions.event('ate', c); // エサを食べた（ミッション）
+    if (!demo && c.group.position.distanceTo(camera.position) < 14) ambience.fx('eat');
   } else if (type === 'affinity') {
     if (!demo) save.setAffinity(c.data.id, payload);
   } else if (type === 'notice') {
@@ -793,6 +900,7 @@ function onEvent(c, type, payload) {
     burst(c.worldCenter.add(new THREE.Vector3(0, (c.height || 1) * 0.4, 0)), reaction.emote === 'note' ? 'note' : reaction.emote === 'star' ? 'star' : 'heart', 9);
     diver.setMood('happy', 2);
     if (!demo) {
+      ambience.fx('fav');
       hud.toast(`♥ ${save.isDiscovered(c.data.id) ? c.data.name : '何かの生き物'}は${food.def.name}が大好物。${reaction.label}`); // 話さないので、ようすを説明する文で（「名前：」のセリフの形にしない）
       noteFor(c, 'fav_food');
     }
@@ -802,8 +910,9 @@ function onEvent(c, type, payload) {
 function noteFor(c, key) {
   if (demo || !save.isDiscovered(c.data.id)) return;
   if (save.addNote(c.data.id, key)) {
+    if (key !== 'photo' && key !== 'fav_food') setTimeout(() => ambience.fx('note'), 500); // 撮影・大好物の音とは重ねない
     const text = c.data.notes?.[key] || NOTE_KEYS.find((n) => n.key === key)?.label || key;
-    hud.toast(`観察ノート：${c.data.name}「${text}」`);
+    hud.toast(`観察ノート（${c.data.name}）：${text}`); // 生き物のセリフに見えないよう「」でくくらない
   }
 }
 
@@ -864,6 +973,7 @@ function dropFood(type, x, y, target = null) {
   if (!f) return;
   lastFood = type;
   const obs = rig.mode === 'observe' ? observed : null;
+  if (!demo) ambience.fx('throw');
   diver.setMood('happy', 1.5);
   let pos;
   const vel = new THREE.Vector3();
@@ -927,6 +1037,7 @@ function residentAtFood(a, f) {
   const fav = a.res.food?.id === f.type;
   const top = new THREE.Vector3(a.pos.x, (a.swim ? a.h : TOWN.seabedY(a.pos.x, a.pos.z)) + (a.K.height || 1) * a.size + 0.2, a.pos.z);
   burst(top, fav ? 'heart' : 'star', fav ? 6 : 3);
+  if (!demo && a.pos.distanceTo(camera.position) < 30) ambience.fx(fav ? 'fav' : 'eat', { vol: 0.8 });
   if (!demo && a.pos.distanceTo(camera.position) < 30) hud.toast(fav ? `♥ 住人の${a.res.name}（${a.res.species.name}）がやってきて、大好きな${f.def.name}をうれしそうに食べている` : `住人の${a.res.name}（${a.res.species.name}）が、${f.def.name}を食べにやってきた`);
 }
 
@@ -947,7 +1058,10 @@ BUDDY.listener = (kind, label) => {
     wild: `${label}が、なついて、となりを一緒に泳ぎだした`,
     wildcrawl: `${label}が、なついて、足もとをちょこちょこついてくる`,
   }[kind];
-  if (text) hud.toast(text);
+  if (text) {
+    ambience.fx('buddy');
+    hud.toast(text);
+  }
 };
 
 // ---------- エサを選ぶパネル（Yakai_Food_UI）と、投げる場所えらび ----------
@@ -1327,10 +1441,46 @@ function updateDemo(dt) {
 const fadeEl = document.getElementById('fade');
 let transit = null;
 let doorPrompt = null; // いま近くにあるドア { text, go }
+// ---------- 泳ぎの効果音：魚の群れが横を通りすぎる・群れが逃げる・ひれのひとかき ----------
+const passState = new Map(); // 群れ → { d：前の距離, t：最後に鳴らした時刻 }
+let strokeCycle = 0;
+function swimSounds(dt) {
+  if (STAGE.active !== 'outdoor') return;
+  const cam = diver.group.position; // 魚が気にするのはダイバー（左右はカメラの向きで）
+  const camDir = camera.getWorldDirection(new THREE.Vector3());
+  const rx = -camDir.z, rz = camDir.x; // 右の向き
+  for (const sc of fish.schools) {
+    if (!sc.mesh.visible) continue;
+    const L = sc.lead;
+    const d = Math.hypot(L.x - cam.x, L.y - cam.y, L.z - cam.z);
+    let st = passState.get(sc);
+    if (!st) passState.set(sc, (st = { d, t: -1e9, flee: 0 }));
+    // 近くを通りすぎる（6m の中に入ってきた）。同じ群れは 7 秒あける
+    if (d < 6 && st.d >= 6 && clock - st.t > 7) {
+      st.t = clock;
+      const pan = ((L.x - cam.x) * rx + (L.z - cam.z) * rz) / Math.max(d, 1);
+      ambience.fx('fishpass', { pan: pan * 0.9, vol: Math.min(1.2, 0.5 + sc.n / 120) });
+    }
+    // 自分がつっこんで群れがぱっと逃げた
+    if (d < 2.6 && st.d >= 2.6 && clock - st.flee > 3) {
+      st.flee = clock;
+      ambience.fx('scatter', { pan: ((L.x - cam.x) * rx + (L.z - cam.z) * rz) / Math.max(d, 1) * 0.6 });
+    }
+    st.d = d;
+  }
+  // ひれのひとかき（泳いでいるときだけ、とても小さく）
+  const sp = Math.hypot(rig.vel.x, rig.vel.y || 0, rig.vel.z);
+  const cyc = Math.floor((rig.stroke || 0) / Math.PI);
+  if (cyc !== strokeCycle) {
+    if (sp > 1.2 && rig.mode === 'explore') ambience.fx('stroke', { vol: Math.min(1.4, sp / 3) });
+    strokeCycle = cyc;
+  }
+}
 function transition(fn) {
   if (transit) return;
   transit = { t: 0, fn, done: false };
   fadeEl.classList.add('on');
+  if (started && !demo) ambience.fx('warp');
 }
 function updateTransition(dt) {
   if (!transit) return;
@@ -1405,6 +1555,7 @@ function routeTo(id) {
     return;
   }
   wayfind.setTarget(f, rig.ex.pos);
+  ambience.fx('route');
   hud.toast(`${f.label} への道を表示しました（光る矢印をたどってね）`);
 }
 // 中央広場（案内所の前）へもどる
@@ -1465,7 +1616,7 @@ function updateDoors() {
   } else {
     const d = DOORS.find((x) => x.loc === L.id);
     const w = d.insideWorld;
-    if (p.z > w.z + 0.3 && Math.abs(p.x - w.x) < 1.3) return leaveShop(d);
+    if (d.wall ? p.z > w.z + 0.04 && Math.abs(p.x - w.x) < 0.7 : p.z > w.z + 0.3 && Math.abs(p.x - w.x) < 1.3) return leaveShop(d); // 手前に壁がある部屋は、ドアに当たったら外へ
     if (Math.hypot(p.x - w.x, p.z - w.z) < 1.8) doorPrompt = { text: '▶ 外へ出る', title: '外へ出る', action: 'back', go: () => leaveShop(d) };
   }
   hud.setDoorPrompt(started && !demo && doorPrompt ? doorPrompt.text : null);
@@ -1473,6 +1624,8 @@ function updateDoors() {
 
 // ---------- 毎フレーム ----------
 const fogTarget = new THREE.Color();
+const mood = makeMood(); // いまの海の雰囲気（いる場所の生活圏へ少しずつ移る）
+const SKY_BASE = [new THREE.Color('#a4ecf4'), new THREE.Color('#4f93a2')]; // 外の空の明かり（stage.js の LOCATIONS と同じ）
 const camDir = new THREE.Vector3();
 let last = performance.now();
 let hudTick = 0;
@@ -1507,7 +1660,7 @@ function frame(now) {
   missions.update(dt, { active: started && !demo, me, inFacility, genreName: currentArea ? genreOfArea(currentArea.id).name : '' });
 
   const world = { hour, cameraPos: me, viewPos: camera.position, creatures };
-  scene.fog.density += (stage.active.fog - scene.fog.density) * (1 - Math.exp(-dt * 2));
+  scene.fog.density += (stage.active.fog * (STAGE.active === 'outdoor' ? mood.fog : 1) - scene.fog.density) * (1 - Math.exp(-dt * 2));
   for (const c of creatures) {
     // 頭上の目印：観察中の子と、すぐ近く（2m以内）の子には出さない（画面いっぱいになるので）
     // 頭の上の「？」「☆」は、近く（18m）に来たときだけ
@@ -1546,7 +1699,10 @@ function frame(now) {
   {
     const outdoor = STAGE.active === 'outdoor';
     const { near, arrived } = wayfind.update(dt, clock, rig.ex.pos, outdoor && !demo);
-    if (arrived) hud.toast(`${arrived.label} に着きました`);
+    if (arrived) {
+      ambience.fx('arrive');
+      hud.toast(`${arrived.label} に着きました`);
+    }
     if (resident && (Math.hypot(resident.pos.x - rig.ex.pos.x, resident.pos.z - rig.ex.pos.z) > 8 || rig.mode !== 'explore' || STAGE.active !== 'outdoor')) closeResident();
     contextNow = resident ? null : pickContext(near);
     hud.setContext(contextNow);
@@ -1554,6 +1710,7 @@ function frame(now) {
     ambience.update(dt, camera.position, camDir, STAGE.active, started && !demo, started); // BGM はデモ中も鳴らす
   }
   fish.update(dt, clock, me, rig.vel);
+  if (started && !demo) swimSounds(dt);
   deep.group.visible = STAGE.active === 'outdoor';
   deep.update(clock, dt, me);
   jellyfish.group.visible = STAGE.active === 'outdoor';
@@ -1586,14 +1743,25 @@ function frame(now) {
     hud.setArea(area);
     if (started && !demo) hud.areaBanner(area);
   }
-  fogTarget.copy(fogColorFor(area.id, dawn));
+  stepMood(mood, area.id, 1 - Math.exp(-dt * 0.7)); // 生活圏が変わると、数秒かけて水の色・光が変わる
+  fogTarget.copy(fogColorFor(area.id, dawn, mood.water));
   scene.fog.color.lerp(fogTarget, 1 - Math.exp(-dt * 1.5));
+  if (STAGE.active === 'outdoor') {
+    // 空の明かりは、外の基本の色に雰囲気の色を混ぜる（明るさは変えない）
+    stage.hemi.color.copy(SKY_BASE[0]).lerp(mood.sky0, 0.6);
+    stage.hemi.groundColor.copy(SKY_BASE[1]).lerp(mood.sky1, 0.6);
+    stage.hemi.intensity = 3.5 * mood.light;
+    city.moodU.caustic.value.copy(mood.caustic);
+    city.moodU.shaft.value.copy(mood.shaft);
+    seabed.moodU.base.value.copy(mood.grass0);
+    seabed.moodU.tip.value.copy(mood.grass1);
+  }
   scene.background.copy(scene.fog.color);
   // 頭上の水：外だけ。カメラについてくる
   sky.visible = STAGE.active === 'outdoor';
   sky.position.copy(camera.position);
   skyMat.uniforms.uHorizon.value.copy(scene.fog.color);
-  skyMat.uniforms.uTop.value.set('#4cc6e0').lerp(scene.fog.color, 0.2); // 上を見ると明るい水色
+  skyMat.uniforms.uTop.value.copy(mood.top).lerp(scene.fog.color, 0.2); // 上を見ると明るい水面の色（生活圏ごと）
   skyMat.uniforms.uTime.value = clock;
   skyMat.uniforms.uCam.value.copy(camera.position);
 
@@ -1625,6 +1793,12 @@ function frame(now) {
   });
 
   pipe.setWater(scene.fog.color, STAGE.active === 'outdoor' ? 1 : 0.35); // 水の色と濁り（遠くのものほど色が抜けて水にとける）
+  // 確かめ用：開発者ツールで YAKAI.camOverride = { p: [x, y, z], l: [x, y, z] } にすると、その場所から見る（null で元に戻る）
+  if (window.YAKAI?.camOverride) {
+    camera.position.set(...YAKAI.camOverride.p);
+    camera.lookAt(...YAKAI.camOverride.l);
+    camera.updateMatrixWorld();
+  }
   pipe.render(scene, camera, dt);
   requestAnimationFrame(frame);
 }

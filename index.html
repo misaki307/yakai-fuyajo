@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/yakai.css">
   <link rel="stylesheet" href="css/food-picker.css">
   <link rel="stylesheet" href="css/neon.css"><!-- 図鑑・行き先のネオンUI -->
+  <link rel="stylesheet" href="css/guide.css"><!-- 操作説明 -->
   <script type="importmap">
   {
     "imports": {
@@ -64,11 +65,7 @@
     </div>
     <div class="needs" id="obs-needs"></div>
     <div class="obs-say hidden" id="obs-say"></div>
-    <div class="food-row yk-ui" id="food-row"></div>
-    <div class="obs-actions">
-      <button id="btn-photo" class="btn">撮影</button>
-      <button id="btn-back" class="btn btn-ghost">もどる</button>
-    </div>
+    <div class="obs-actions yk-ui" id="obs-actions"></div>
     <p class="hint small" id="obs-hint"></p>
   </section>
 
@@ -86,10 +83,7 @@
     </div>
     <dl class="rs-facts" id="rs-facts"></dl>
     <div class="obs-say" id="rs-say"></div>
-    <div class="food-row yk-ui" id="rs-foods"></div>
-    <div class="obs-actions">
-      <button id="rs-back" class="btn btn-ghost">もどる</button>
-    </div>
+    <div class="obs-actions yk-ui" id="rs-actions"></div>
     <p class="hint small">エサをあげると、なかよくなる（好物だともっと）</p>
   </section>
 
@@ -143,6 +137,7 @@
       <h1><img class="title-logo" src="assets/logo.svg" alt="夜海不夜城"></h1>
       <p class="sub">海の底の不夜城に、今夜も生き物が棲んでいる。</p>
       <button id="btn-start" class="btn btn-big">▶ 潜る</button>
+      <div><button id="btn-guide" class="btn title-guide" type="button">操作説明</button></div>
       <p class="hint" id="title-hint"></p>
     </div>
   </div>

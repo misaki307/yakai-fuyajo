@@ -728,37 +728,49 @@ export function buildCity(scene, { mobile = false, assetsTown = false, signs = t
   }
 
   // ---------- 水面から差しこむ光の筋（見ている人のまわりに配置し直す） ----------
+  //  筋の中に細い光の線が何本も通り、波にあわせてゆらゆら明るさが変わる。1本ずつ、ゆっくり明るくなったり薄れたり
   const shaftMat = new THREE.ShaderMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { uColor: { value: new THREE.Color('#4a7ac0') } },
+    uniforms: { uColor: { value: new THREE.Color('#4a7ac0') }, uTime: time },
     vertexShader: /* glsl */ `
-      varying float vY; varying float vEdge; varying float vDist;
+      uniform float uTime;
+      varying float vY; varying float vEdge; varying float vDist; varying float vU; varying float vPulse;
       void main(){
-        vY = uv.y;
+        vY = uv.y; vU = uv.x;
         vec4 w = modelMatrix * vec4(position, 1.0);
         vec3 n = normalize(mat3(modelMatrix) * normal);
         vec3 v = normalize(cameraPosition - w.xyz);
         vEdge = abs(dot(n, v));
         vDist = distance(cameraPosition, w.xyz);
+        vec3 o = modelMatrix[3].xyz;
+        vPulse = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * 0.23 + o.x * 0.37 + o.z * 0.21), 1.5);
         gl_Position = projectionMatrix * viewMatrix * w;
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform vec3 uColor; varying float vY; varying float vEdge; varying float vDist;
+      uniform vec3 uColor; uniform float uTime;
+      varying float vY; varying float vEdge; varying float vDist; varying float vU; varying float vPulse;
       void main(){
-        float a = pow(vEdge, 2.5) * smoothstep(0.0, 0.7, vY) * (1.0 - smoothstep(14.0, 40.0, vDist)) * smoothstep(2.0, 8.0, vDist);
-        gl_FragColor = vec4(uColor * a * 0.10, 1.0);
+        float a = pow(vEdge, 2.0) * smoothstep(0.0, 0.7, vY) * (1.0 - smoothstep(16.0, 46.0, vDist)) * smoothstep(4.0, 12.0, vDist);
+        // 筋の中の細い光の線（上の波の形が変わるので、線が左右にゆれる）
+        float u = vU * 6.2831853;
+        float rays = 0.55 + 0.45 * pow(0.5 + 0.5 * sin(u * 3.0 + sin(uTime * 0.7 + vY * 3.0) * 1.2 + uTime * 0.35), 2.0)
+                   + 0.12 * pow(0.5 + 0.5 * sin(u * 7.0 - uTime * 0.5 + vY * 2.0), 4.0);
+        float flick = 0.8 + 0.2 * sin(uTime * 2.1 + vU * 30.0 + vY * 5.0);
+        vec3 col = mix(uColor, vec3(0.85, 0.97, 1.0), 0.25);
+        gl_FragColor = vec4(col * a * rays * flick * vPulse * 0.2, 1.0);
       }
     `,
   });
   const BOX = 70; // この四角の中で光の筋をくり返す
   const shafts = [];
-  for (let k = 0; k < (mobile ? 8 : 16); k++) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 3.5, 40, 6, 1, true), shaftMat);
-    m.position.y = 20;
+  for (let k = 0; k < (mobile ? 10 : 22); k++) {
+    const wide = 2.5 + r() * 2.5;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4 + r() * 0.5, wide, 44, 10, 1, true), shaftMat);
+    m.position.y = 22;
     m.rotation.z = (r() - 0.5) * 0.4;
     city.add(m);
     shafts.push({ m, ox: r() * BOX, oz: r() * BOX, phase: r() * 10, base: m.rotation.z });
@@ -767,6 +779,8 @@ export function buildCity(scene, { mobile = false, assetsTown = false, signs = t
 
   return {
     group: city,
+    // 生活圏ごとの雰囲気（moods.js）で変える色：地面の光の網目・光の筋
+    moodU: { caustic: causticMat.uniforms.uColor, shaft: shaftMat.uniforms.uColor },
     // 地面に穴を開ける（半地下のシーンの上）。rects：世界の座標の [x0, z0, x1, z1] の配列（4つまで）
     cutGround(rects) {
       rects.slice(0, 4).forEach((r, i) => holes.value[i].set(r[0], r[1], r[2], r[3]));
@@ -790,6 +804,7 @@ export function buildCity(scene, { mobile = false, assetsTown = false, signs = t
       for (const L of lights) L.light.intensity = L.base * (0.85 + Math.sin(t * 0.7 + L.phase) * 0.15);
       for (const s of shafts) {
         s.m.rotation.z = s.base + Math.sin(t * 0.2 + s.phase) * 0.06;
+        s.m.rotation.x = Math.sin(t * 0.16 + s.phase * 1.7) * 0.05; // ゆらゆら
         if (camPos) {
           s.m.position.x = wrap(s.ox, camPos.x);
           s.m.position.z = wrap(s.oz, camPos.z);

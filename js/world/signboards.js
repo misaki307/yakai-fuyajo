@@ -44,7 +44,8 @@ const ZONE_STYLE = {
   kanraku: {
     schemes: ['whiteRed', 'red', 'red', 'yellow', 'yellow', 'neonYellow', 'neonCyan', 'whiteRed', 'orange', 'pink'], // ネオンは赤・黄・水色が中心
     words: ['キャバクラ', 'ホスト', 'BAR', 'スナック', '居酒屋', 'やきにく', 'やきとり', 'ラーメン', 'カラオケ', '無料案内所', '初回60分', '指名', 'シャンパン', 'CLUB', 'Lounge', 'ひめ', '酒場', 'ホルモン', 'もつなべ', 'すし', 'パチスロ', 'マージャン', '占い', '24時間', '飲み放題', 'おこのみやき', 'ギョーザ', 'くしカツ', 'ゲーム', '深海酒場', 'サンゴ', '人魚'],
-    density: { columns: [2, 4], stack: [4, 8], flat: [2, 4], fascia: 1, spill: 1 },
+    density: { columns: [3, 5], stack: [5, 9], flat: [3, 5], fascia: 1, spill: 1 },
+    glow: 1.7, // 地面に映る光の強さ（歓楽街はネオンが通りを染める）
   },
   ongaku: {
     schemes: ['neonCyan', 'neonCyan', 'whiteBlue', 'blue', 'neonYellow', 'red', 'yellowBlack', 'white'],
@@ -341,8 +342,10 @@ export async function buildSignboards(scene, { mobile = false } = {}) {
     const far = f.district && f.centerDist > (f.district.roam || 60) * 1.4;
     // 入れるお店の近く（35m）だけ看板をしっかり。ほかの背景の建物は少なく・暗めにして、お店が目立つように
     const nearShop = FACILITIES.some((F) => F.entry && Math.hypot(F.entry.x - f.x, F.entry.z - f.z) < 35);
-    const keep = (far ? 0.7 : 1) * scale * (nearShop ? 1 : 0.7);
-    const dim = nearShop ? 1.05 : 0.88; // 街の華やかさは残す（お店の近くは少し明るく）
+    const busyZone = zone === 'kanraku'; // 歓楽街は、お店から遠いビルも看板だらけ
+    const keep = (far && !busyZone ? 0.7 : 1) * scale * (nearShop || busyZone ? 1 : 0.7);
+    const dim = nearShop || busyZone ? 1.05 : 0.88;
+    const gk = st.glow || 1; // 街の華やかさは残す（お店の近くは少し明るく）
     n3.set(f.nx, 0, f.nz);
     R3.set(f.nz, 0, -f.nx); // 外から壁を見たときの右
     T3.set(-f.nz, 0, f.nx); // 壁にそった向き（streetscape.js と同じ）
@@ -356,22 +359,36 @@ export async function buildSignboards(scene, { mobile = false } = {}) {
       if (sl.name?.[0] !== 'B') continue; // ネオン街の店（N）・高さちがいのビル（V）・海の建築は自分の看板・ネオンがあるので、重ねない
       if (sl.nearMark) continue; // 海の建築（目印）のとなりは、目印が看板にかくれないように出さない
       const w = sl.w + (sl.grow || 0);
-      const top = Math.min(sl.h - 0.6, 24);
+      const top = Math.min((sl.roofH || sl.h) - 0.6, 24); // 屋上より上には出さない
       if (top < 3.6) continue;
       const along0 = sl.s;
-      const at = (along, out, y) => c3.set(f.x + T3.x * along + n3.x * out, y, f.z + T3.z * along + n3.z * out);
+      // 看板は本当の壁に付ける：ひさし・飾りのぶん引っこんだ壁（streetscape.js が測った sl.inset）から外へ out
+      let wallOut = -(sl.inset || 0);
+      // その場所・高さの本当の壁の面（でこぼこ・空中なら null）。看板ごとに壁に合わせる
+      const face = (a0, a1, y0, y1, cover = 0.85, spread = 0.25) => {
+        if (!sl.wall) return -(sl.inset || 0);
+        const W = sl.wall(a0, a1, y0, y1);
+        return W.cover < cover || W.spread > spread ? null : -W.inset;
+      };
+      const at = (along, out, y) => c3.set(f.x + T3.x * along + n3.x * (out + wallOut), y, f.z + T3.z * along + n3.z * (out + wallOut));
       // 1) 1階の上の、店の看板（横長）＋足もとの光
-      if (w > 2 && r() < D.fascia) {
+      // 1階にひさし・店の看板が付いているビル（壁が 0.4m 以上引っこんでいる）は、店の看板を重ねない
+      const busy = (a0, a1, y0, y1) => !!sl.busy?.(a0, a1, y0, y1); // 模型にもともと付いている看板・ひさしと重なるか
+      if (w > 2 && (sl.inset || 0) < 0.4 && r() < D.fascia) {
         const d = pick(set.f);
         const fw = Math.min(w - 0.5, d.aspect * 0.75);
         const fa = along0 + w / 2 + (r() - 0.5) * Math.max(0, w - 0.5 - fw);
+        const fo = face(fa - fw / 2, fa + fw / 2, 2.9, 3.6, 0.8, 0.3);
+        if (fo != null && !busy(fa - fw / 2, fa + fw / 2, 3.25 - 0.375, 3.25 + 0.375)) {
+        wallOut = fo;
         quad(at(fa, 0.32, 3.25), R3, fw, 0.75, d.uv, brightOf(d) * dim, flickOf());
-        lights.push({ x: c3.x + n3.x * 1.2, z: c3.z + n3.z * 1.2, color: new THREE.Color(d.sc.neon ? d.sc.fg : d.sc.bg), k: 0.55 * dim, r: 5 }); // ネオンの光の地図（neonfield.js）
+        lights.push({ x: c3.x + n3.x * 1.2, z: c3.z + n3.z * 1.2, color: new THREE.Color(d.sc.neon ? d.sc.fg : d.sc.bg), k: 0.55 * dim * gk, r: 5 * Math.sqrt(gk) }); // ネオンの光の地図（neonfield.js）
         count++;
         if (r() < D.spill && !isInPlaza(c3.x, c3.z)) {
           spillCol.set(d.sc.neon ? d.sc.fg : d.sc.bg).lerp(new THREE.Color('#fff2d8'), 0.45);
           at(fa, 0.2, 0);
           spill(c3.x, c3.z, R3, n3, fw + 1.6, 4.5, spillCol, 0.5);
+        }
         }
       }
       // 2) 道へ突き出した縦看板の列（ビルのはしに）
@@ -386,6 +403,10 @@ export async function buildSignboards(scene, { mobile = false } = {}) {
           const d = pickV();
           const h = THREE.MathUtils.clamp(depth / d.aspect, 1.1, 5.5);
           if (y + h > top) break;
+          if (busy(along - 0.15, along + 0.15, y, y + h)) break; // 模型の看板・ベランダにぶつかる所から上は出さない
+          const vo = face(along - 0.3, along + 0.3, y, y + h, 0.75, 0.45); // 付ける壁がそこにあるか（壁の切れ目・空中には出さない）
+          if (vo == null) break;
+          wallOut = vo;
           const cy = y + h / 2;
           const b = brightOf(d) * dim;
           const ph = flickOf();
@@ -393,14 +414,14 @@ export async function buildSignboards(scene, { mobile = false } = {}) {
           at(along, 0.05 + depth / 2, cy);
           const cx = c3.x;
           const cz = c3.z;
-          if (s === 0) lights.push({ x: cx + n3.x * 1.0, z: cz + n3.z * 1.0, color: new THREE.Color(d.sc.neon ? d.sc.fg : d.sc.bg), k: 0.45 * dim, r: 6 }); // ネオンの光の地図
+          if (s === 0) lights.push({ x: cx + n3.x * 1.0, z: cz + n3.z * 1.0, color: new THREE.Color(d.sc.neon ? d.sc.fg : d.sc.bg), k: 0.45 * dim * gk, r: 6 * Math.sqrt(gk) }); // ネオンの光の地図
           for (const sgn of [1, -1]) {
             c3.set(cx + T3.x * 0.11 * sgn, cy, cz + T3.z * 0.11 * sgn);
             R3.set(n3.x * sgn, 0, n3.z * sgn);
             quad(c3, R3, depth, h, d.uv, b, ph);
           }
           // 道側の側面（ふちの色）
-          c3.set(cx + n3.x * (depth / 2), cy, cz + n3.z * (depth / 2));
+          c3.set(cx + n3.x * (depth / 2), cy, cz + n3.z * (depth / 2)); // （cx, cz は at() で壁に合わせてある）
           R3.set(f.nz, 0, -f.nx);
           quad(c3, R3, 0.22, h, d.edgeUV, d.sc.neon ? 1.4 : 1.0, ph);
           y += h + 0.12;
@@ -419,8 +440,17 @@ export async function buildSignboards(scene, { mobile = false } = {}) {
         if (d.image) fh = Math.min(fh, wa / d.aspect); // 絵の看板は縦横の比を変えない（狭い壁では小さく）
         const fw = Math.min(wa, d.aspect * fh);
         if (fw < 1.2 || fh < 0.7 || fy + fh > top) break;
-        // 残りの壁のまん中に、上下に同じ間をあけてそろえて貼る
-        quad(at(along0 + (nc ? 1.6 : 0.5) + wa / 2, 0.26, fy + fh / 2), R3, fw, fh, d.uv, brightOf(d) * dim, flickOf());
+        // 残りの壁のまん中に、上下に同じ間をあけてそろえて貼る。模型の看板・窓の飾りと重なる段は、上の段へ
+        const ca = along0 + (nc ? 1.6 : 0.5) + wa / 2;
+        const so = face(ca - fw / 2, ca + fw / 2, fy, fy + fh, 0.9, 0.2);
+        if (so != null) wallOut = so;
+        if (so == null || busy(ca - fw / 2, ca + fw / 2, fy, fy + fh)) {
+          fy += 0.8;
+          k--;
+          if (fy > top) break;
+          continue;
+        }
+        quad(at(ca, 0.26, fy + fh / 2), R3, fw, fh, d.uv, brightOf(d) * dim, flickOf());
         fy += fh + 1.4;
         count++;
       }
