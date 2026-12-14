@@ -30,10 +30,11 @@ import { addNeon } from './neonfield.js';
 import { repaintSigns } from './signRepaint.js';
 import { fillSign, measureSign } from './signFont.js'; // 看板の文字は Illustrator の書体（ADSかざぐるま）で
 import { KAN_LOOK, dressKanraku, roofScreen, screenMaterial, bulbMaterial } from './kanraku.js'; // 歓楽街だけの光る飾り（電光掲示板・ネオンの柱・電球の列）
+import { DISTRICT_LOOK, dressDistrict, pulseMaterial } from './districts.js'; // 音楽街・商業街・大通りの個性（住宅街はそのまま）
 import { CROSSING, crossingFree, crossingNear, crossingArea, applyCrossingGround, crossingLights, ledMaterial, addHotGlow } from './crossing.js'; // 歓楽街の入口のネオン交差点
 
 const loader = new GLTFLoader();
-const NOKAN = typeof location !== 'undefined' && /[?&]nokan\b/.test(location.search); // 見くらべ用：?nokan で歓楽街の光る飾りを出さない
+const NOKAN = typeof location !== 'undefined' && /[?&]nokan\b/.test(location.search); // 見くらべ用：?nokan で歓楽街・各エリアの個性の飾りを出さない
 let MOBILE = false; // スマホ：建物の光の模様は省く（軽く）
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -2404,7 +2405,7 @@ function buildDecor(group, fronts, mobile) {
   const cells = new Map(); // key → { solid: [], glow: [] }
   const cellOf = (x, z) => {
     const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
-    if (!cells.has(k)) cells.set(k, { solid: [], glow: [], board: [], halo: [], screen: [], bulb: [] });
+    if (!cells.has(k)) cells.set(k, { solid: [], glow: [], board: [], halo: [], screen: [], bulb: [], pulse: [] });
     return cells.get(k);
   };
   const col = new THREE.Color();
@@ -2470,7 +2471,9 @@ function buildDecor(group, fronts, mobile) {
       };
       // 歓楽街だけ：電光掲示板・ネオンの柱・ひし形・電球の列・足もとの光・ちょうちん（kanraku.js）
       const KL = zone === 'kanraku' && !mobile && !NOKAN ? KAN_LOOK[f.area?.id] : null;
-      const kanUsed = KL ? dressKanraku({ L: KL, sl, w, h, faceZ, place, C, cx, cz, yaw, dr, tint, halo, lights, mid }) : false;
+      let kanUsed = KL ? dressKanraku({ L: KL, sl, w, h, faceZ, place, C, cx, cz, yaw, dr, tint, halo, lights, mid }) : false;
+      // 音楽街・商業街・大通り：エリアの個性の飾り（districts.js）。住宅街は付けない
+      if (!KL && !mobile && !NOKAN && DISTRICT_LOOK[zone]) kanUsed = dressDistrict(zone, { sl, w, d, h, faceZ, roofY, place, C, cx, cz, yaw, dr, tint, halo, lights, mid }) || kanUsed;
       // 角のネオン（縦）：壁の角に、屋上のふちまで。角の壁がまっすぐ続いているときだけ
       if (dr() < D.corner) {
         const c = neon();
@@ -2619,6 +2622,7 @@ function buildDecor(group, fronts, mobile) {
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
   const screenMat = screenMaterial(ecoTime); // 歓楽街の電光掲示板（動く絵）
   const bulbMat = bulbMaterial(ecoTime); // 歓楽街の電球（順番に点く）
+  const pulseMat = pulseMaterial(ecoTime); // 音楽街の拍で光る棒・大通りの航空灯
   const boardMat = new THREE.MeshBasicMaterial({ map: atlas.tex, toneMapped: false, side: THREE.DoubleSide, color: new THREE.Color(1.7, 1.7, 1.7) });
   // にじむ光：まん中が明るく、ふちへなめらかに消える絵（横向き）
   const hc = document.createElement('canvas');
@@ -2648,7 +2652,7 @@ function buildDecor(group, fronts, mobile) {
   };
   let draws = 0;
   for (const C of cells.values()) {
-    for (const [list, mat] of [[C.solid, solidMat], [C.glow, glowMat], [C.board, boardMat], [C.halo, haloMat], [C.screen, screenMat], [C.bulb, bulbMat]]) {
+    for (const [list, mat] of [[C.solid, solidMat], [C.glow, glowMat], [C.board, boardMat], [C.halo, haloMat], [C.screen, screenMat], [C.bulb, bulbMat], [C.pulse, pulseMat]]) {
       if (!list.length) continue;
       const g = mergeGeometries(list.map((x) => (x.index ? x.toNonIndexed() : x)));
       if (!g) continue;

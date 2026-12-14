@@ -18,7 +18,8 @@
 import * as THREE from 'three';
 
 // 画面の絵の種類
-const K = { waves: 0, bubbles: 1, spots: 2, jelly: 3, heart: 4, ticker: 5, eq: 6, fish: 7 };
+// 8 から上は LED の粒の無い絵（districts.js：ほかのエリア用）：店の窓の棚・貼り紙・光る看板箱・スピーカー
+export const K = { waves: 0, bubbles: 1, spots: 2, jelly: 3, heart: 4, ticker: 5, eq: 6, fish: 7, shelves: 8, posters: 9, lightbox: 10, woofer: 11 };
 
 // エリアごとの飾り方（f.area.id）
 export const KAN_LOOK = {
@@ -197,6 +198,8 @@ export function screenMaterial(time) {
           col = bg;
           if (mod(q.x, 3.0) < 2.0 && q.y < lv) col = mix(vC2, vC1, q.y / res.y);
           if (mod(q.x, 3.0) < 2.0 && abs(q.y - lv) < 1.0) col = vec3(1.0);
+        } else if (kind > 7.5) {
+          // （LED の粒の無い絵。下で描く）
         } else {
           // 魚の群れ：小さな魚が横へ泳ぐ
           float row = floor(q.y / 7.0);
@@ -209,6 +212,60 @@ export function screenMaterial(time) {
           float body = (lx - 6.0) * (lx - 6.0) / 9.0 + ly * ly / 2.6;
           bool tail = lx > 1.0 && lx < 3.2 && abs(ly) < (3.2 - lx) * 1.2;
           if (h21(vec2(floor(x / 13.0), row + seed)) > 0.35 && (body < 1.0 || tail)) col = mod(row, 2.0) < 1.0 ? vC1 : mix(vC1, vC2, 0.6);
+        }
+        if (kind > 7.5) {
+          vec2 mm = vUv * vInfo.zw; // m（メートル）
+          if (kind < 8.5) {
+            // 店の窓：白く明るい棚に、色とりどりの商品
+            float sy = fract(mm.y / 0.5);
+            float col0 = floor(mm.x / 0.17);
+            float row0 = floor(mm.y / 0.5);
+            float ph = 0.12 + h21(vec2(col0, row0 + seed * 9.0)) * 0.26;
+            col = mix(vec3(0.92, 0.96, 1.0), vC2, 0.15);
+            if (sy * 0.5 < ph && fract(mm.x / 0.17) > 0.12) {
+              float hh = h21(vec2(col0 * 1.7, row0 + seed));
+              col = hh < 0.25 ? vC1 : hh < 0.5 ? vec3(1.0, 0.35, 0.3) : hh < 0.75 ? vec3(1.0, 0.85, 0.2) : vec3(0.3, 0.75, 1.0);
+              col *= 0.8 + 0.2 * h21(vec2(col0, row0));
+            }
+            if (sy < 0.07) col = vec3(0.45, 0.48, 0.52);
+            col *= 0.85 + 0.25 * vUv.y;
+          } else if (kind < 9.5) {
+            // 貼り紙：ライブの告知が重なって貼られた壁
+            vec2 cs = vec2(0.62, 0.86);
+            vec2 o = vec2(mod(floor(mm.y / cs.y), 2.0) * 0.31, 0.0);
+            vec2 id = floor((mm + o) / cs);
+            vec2 f = fract((mm + o) / cs);
+            float hh = h21(id + seed * 3.0);
+            vec3 pc = hh < 0.2 ? vC1 : hh < 0.4 ? vC2 : hh < 0.6 ? vec3(1.0, 0.85, 0.2) : hh < 0.8 ? vec3(0.95) : vec3(1.0, 0.3, 0.45);
+            vec3 ink = hh < 0.6 ? vec3(0.05) : vC1;
+            col = pc;
+            float shp = h21(id + 5.1);
+            if (shp < 0.33 && length(f - vec2(0.5, 0.58)) < 0.26) col = ink;
+            else if (shp < 0.66 && abs(f.y - 0.6) < 0.14 && f.x > 0.12 && f.x < 0.88) col = ink;
+            else if (shp >= 0.66 && f.y > 0.35 && f.y < 0.85 && abs(f.x - 0.5) < (0.85 - f.y) * 0.6) col = ink;
+            if (f.y < 0.22 && f.y > 0.1 && f.x > 0.15 && f.x < 0.85 && mod(floor(f.x * 14.0), 2.0) < 1.0) col = ink; // 文字の列
+            if (f.x < 0.04 || f.x > 0.96 || f.y < 0.03 || f.y > 0.97) col *= 0.35;
+            col *= 0.75;
+          } else if (kind < 10.5) {
+            // 光る看板箱：白い面に、色の帯
+            col = vec3(1.0, 1.0, 0.98);
+            if (vUv.y > 0.34 && vUv.y < 0.66) col = vC1;
+            if (vUv.y > 0.4 && vUv.y < 0.6 && abs(vUv.x - 0.5) < 0.3 && mod(floor(vUv.x * 24.0), 3.0) < 2.0) col = mix(vC1, vec3(1.0), 0.85);
+            col *= 0.95 - 0.15 * abs(vUv.y - 0.5);
+          } else {
+            // スピーカー：低音で光るふちがふくらむ（120 拍/分、エリアじゅうでそろう）
+            float beat = pow(1.0 - fract(uTime * 2.0), 4.0);
+            vec2 d = (vUv - 0.5) * vec2(vInfo.z / vInfo.w, 1.0) * 2.0;
+            float r = length(d) * (1.0 + beat * 0.06);
+            col = vec3(0.03, 0.03, 0.05);
+            if (r < 0.92) col = mix(vec3(0.02), vec3(0.12), r);
+            if (r > 0.8 && r < 0.92) col = vC1 * (0.35 + beat * 1.4);
+            if (r < 0.28) col = vec3(0.08) + vC1 * beat * 0.5;
+          }
+          gl_FragColor = vec4(col * 1.05, 1.0);
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+          return;
         }
         // LED の粒（遠くはちらつかないよう、平均の明るさに）
         vec2 fw = max(fwidth(g), vec2(1e-4));
