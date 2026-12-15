@@ -26,12 +26,18 @@ export function buildCity(scene, { mobile = false, assetsTown = false, signs = t
   const lambert = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...opts });
   // 地面の穴：半地下のシーン（ライブハウスのホール）の上だけ、街の地面を描かない（世界の座標の四角 [x0, z0, x1, z1] を4つまで）
   const holes = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) };
-  const HOLE_GLSL = 'for (int i = 0; i < 4; i++) { vec4 h = uHoles[i]; if (vHoleW.x > h.x && vHoleW.x < h.z && vHoleW.z > h.y && vHoleW.z < h.w) discard; }';
+  // 向きのある穴（半地下の DJ クラブの足もと。streetscape.js の pits）：中心 xz・横の向き (ux, uz) と、半分の幅・奥行き。8 つまで
+  const pitA = { value: [...Array(8)].map(() => new THREE.Vector4(0, 0, 1, 0)) };
+  const pitB = { value: [...Array(8)].map(() => new THREE.Vector2(0, 0)) };
+  const PIT_GLSL = 'for (int i = 0; i < 8; i++) { vec4 pa = uPitA[i]; vec2 q = HW.xz - pa.xy; if (abs(dot(q, pa.zw)) < uPitB[i].x && abs(dot(q, vec2(-pa.w, pa.z))) < uPitB[i].y) discard; }';
+  const HOLE_GLSL = 'for (int i = 0; i < 4; i++) { vec4 h = uHoles[i]; if (vHoleW.x > h.x && vHoleW.x < h.z && vHoleW.z > h.y && vHoleW.z < h.w) discard; }\n  ' + PIT_GLSL.replaceAll('HW', 'vHoleW');
   const withHoles = (mat) => {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uHoles = holes;
+      sh.uniforms.uPitA = pitA;
+      sh.uniforms.uPitB = pitB;
       sh.vertexShader = 'varying vec3 vHoleW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = 'uniform vec4 uHoles[4];\nvarying vec3 vHoleW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  ' + HOLE_GLSL);
+      sh.fragmentShader = 'uniform vec4 uHoles[4];\nuniform vec4 uPitA[8];\nuniform vec2 uPitB[8];\nvarying vec3 vHoleW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  ' + HOLE_GLSL);
     };
     return mat;
   };
@@ -257,13 +263,13 @@ export function buildCity(scene, { mobile = false, assetsTown = false, signs = t
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time, uColor: { value: new THREE.Color('#9af0ff') }, uHoles: holes },
+    uniforms: { uTime: time, uColor: { value: new THREE.Color('#9af0ff') }, uHoles: holes, uPitA: pitA, uPitB: pitB },
     vertexShader: /* glsl */ `
       varying vec3 vW;
       void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uColor; varying vec3 vW; uniform vec4 uHoles[4];
+      uniform float uTime; uniform vec3 uColor; varying vec3 vW; uniform vec4 uHoles[4]; uniform vec4 uPitA[8]; uniform vec2 uPitB[8];
       float c(vec2 p){
         float v = 0.0;
         v += abs(sin(p.x*1.3 + uTime*0.7 + sin(p.y*0.9 + uTime*0.5)));
@@ -272,6 +278,7 @@ export function buildCity(scene, { mobile = false, assetsTown = false, signs = t
       }
       void main(){
         for (int i = 0; i < 4; i++) { vec4 h = uHoles[i]; if (vW.x > h.x && vW.x < h.z && vW.z > h.y && vW.z < h.w) discard; }
+        ${PIT_GLSL.replaceAll('HW', 'vW')}
         float k = c(vW.xz*0.9) + c(vW.xz*0.45 + 3.0)*0.6;
         float fade = 1.0 - smoothstep(18.0, 75.0, distance(vW, cameraPosition));
         gl_FragColor = vec4(uColor * k * 0.68 * fade, 1.0); // 海面の揺らぎが海底に映る光の模様（月明かり。少し強めに）
@@ -784,6 +791,13 @@ export function buildCity(scene, { mobile = false, assetsTown = false, signs = t
     // 地面に穴を開ける（半地下のシーンの上）。rects：世界の座標の [x0, z0, x1, z1] の配列（4つまで）
     cutGround(rects) {
       rects.slice(0, 4).forEach((r, i) => holes.value[i].set(r[0], r[1], r[2], r[3]));
+    },
+    // 向きのある穴を開ける（半地下の DJ クラブの足もと）。list：{ x, z, ux, uz, hw, hd } の配列（8 つまで）
+    cutPits(list) {
+      list.slice(0, 8).forEach((p, i) => {
+        pitA.value[i].set(p.x, p.z, p.ux, p.uz);
+        pitB.value[i].set(p.hw, p.hd);
+      });
     },
     update(t, camPos) {
       const dt = Math.min(0.1, t - (this._t ?? t));

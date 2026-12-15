@@ -236,6 +236,7 @@ city.cutGround(
     return [Math.min(...ps.map((p) => p.x)), Math.min(...ps.map((p) => p.z)), Math.max(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.z))];
   }),
 );
+city.cutPits(streetscape.pits || []); // 半地下の DJ クラブ（D07）の足もとも、街の地面を抜く
 // 遠くから見える目印（光の柱＋看板）・入口のリング・中央広場・ナビ
 const landmarks = buildLandmarks(scene);
 const wayfind = buildWayfinding(scene, { mobile: TOUCH });
