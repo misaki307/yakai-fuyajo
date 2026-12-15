@@ -75,6 +75,17 @@ export const EMBEDS = [
   // 高速道路（デコトラの道）：西の線路の少し西を、南北に150m
   { id: 'decotora', file: 'decotora', area: 'highway', x: -240, z: 0, rot: 0, region: [-5, -74, 5, 74], seeds: [{ x: 0, z: 0 }], view: { x: 0, z: 60, yaw: 0 }, label: '高速道路', icon: '道' },
   { id: 'concafe', file: 'concafe', area: 'konbini', x: 91.3, z: -113.6, rot: Math.PI, roofed: true, region: [-3, -7.3, 1.6, -0.6], seeds: [{ x: -0.5, z: -3 }], view: { x: 0, z: 6, yaw: 0 }, label: 'Lily Drop', icon: '♡' },
+  // ===== 路地裏に足した小さなシーン（2026-12-16。tools/backalley_prep.py → stage_to_glb.py）=====
+  // どれも原点＝路地の口のまん中。口が通りに向くように、区画の建物に差しこむ（rot π：口が北、-π/2：口が西）
+  // Yakai_Back_Alleys.blend の3本の路地
+  { id: 'ura1', file: 'ura1', area: 'roji', x: 200, z: 34, rot: Math.PI, region: [-2.4, -16, 2.4, -0.5], seeds: [{ x: 0, z: -2 }], view: { x: 0, z: 4, yaw: 0 } }, // 自販機の屋根付き路地
+  { id: 'ura2', file: 'ura2', area: 'roji', x: 295, z: 56, rot: Math.PI, region: [-2.2, -8, 2.2, -0.5], seeds: [{ x: 0, z: -2 }], view: { x: 0, z: 4, yaw: 0 } }, // 提灯の階段横丁
+  { id: 'ura3', file: 'ura3', area: 'roji', x: 252, z: 51, rot: Math.PI, region: [-2.6, -21, 2.6, -0.5], seeds: [{ x: 0, z: -2 }], view: { x: 0, z: 4, yaw: 0 } }, // 配管路地と非常階段
+  // Yakai_Alley_Shops.blend の2軒と、Yakai_Alley_Service.blend の2か所
+  { id: 'laundry', file: 'laundry', area: 'roji', x: 309, z: 1, rot: Math.PI, region: [-2.2, -4.5, 2.2, -0.5], seeds: [{ x: 0, z: -1.5 }], view: { x: 0, z: 4, yaw: 0 } }, // 深夜のコインランドリー
+  { id: 'tachinomi', file: 'tachinomi', area: 'roji', x: 201, z: -13, rot: -Math.PI / 2, region: [-2, -3.5, 2, -0.5], seeds: [{ x: 0, z: -1.5 }], view: { x: 0, z: 4, yaw: 0 } }, // ビルの隙間の立ち飲み屋
+  { id: 'shuseki', file: 'shuseki', area: 'roji', x: 271, z: 103, rot: -Math.PI / 2, region: [-2.4, -4.5, 2.4, -0.5], seeds: [{ x: 0, z: -1.5 }], view: { x: 0, z: 4, yaw: 0 } }, // 外階段下の共同集積所
+  { id: 'bikeshop', file: 'bikeshop', area: 'roji', x: 258, z: -24, rot: -Math.PI / 2, region: [-2.4, -4.5, 2.4, -0.5], seeds: [{ x: 0, z: -1.5 }], view: { x: 0, z: 4, yaw: 0 } }, // 突き当たりの自転車修理屋
 ];
 
 // シーンの中でつながっていない部屋どうしを、暗転で行き来する（カラオケの受付 ⇔ 個室）
@@ -230,6 +241,7 @@ class Nav {
     this.top = bytes.length >= 4 * n ? bytes.subarray(3 * n, 4 * n) : new Uint8Array(n); // 物のいちばん上（10cm単位）
     this.openEdge = false;
     this.floorBase = g.floorBase ?? -0.5; // 床の高さの基準（地下のある舞台は低い）
+    this.floorStep = g.floorStep ?? 0.01; // 床の高さのきざみ（階段で上がる舞台は 2cm）
   }
 
   // 街に埋めこんだシーン：シーンの物が何もないマスは、街の地図で歩けるなら歩ける（シーンの外まわりが街の道につながる）
@@ -351,7 +363,7 @@ class Nav {
   floorAt(x, z) {
     const c = this.cellOf(x, z);
     if (c < 0) return 0;
-    const f = this.floor[c] / 100 + this.floorBase;
+    const f = this.floor[c] * this.floorStep + this.floorBase;
     return this.floorBase < -0.5 ? f : Math.max(0, f); // 地下のある舞台だけ、地面より下の床を使う
   }
 

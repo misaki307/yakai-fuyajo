@@ -2078,7 +2078,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   }
   console.info(`[streetscape] 砂地 ${nSand}、岩 ${nRock}、サンゴ ${nCoral}、路面の細部 ${nDetail}`);
 
-  // ---------- 大きなゲート：一番街の入口（ENTRANCE）と、路地の入口 ----------
+  // ---------- 大きなゲート：一番街の入口（ENTRANCE）。路地の入口のゲート（T18）は看板がいらないので置かない ----------
   {
     const { x, z } = TOWN.ENTRANCE;
     let wl = 1;
@@ -2087,11 +2087,6 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
     while (wr < 20 && !TOWN.heightAt(x + wr, z)) wr += 0.5;
     const w = wl + wr - 1.2;
     put('T17_Main_Gate', x + (wr - wl) / 2, 0, z, 0, w / info.T17_Main_Gate.w, 1.5, 1.5);
-  }
-  const A = STAGE.embeds.alley;
-  if (A) {
-    const p = A.view.world(0, 11.2); // 路地の口
-    put('T18_Undersea_Street_Gate', p.x, 0, p.z, A.rot, 7.4 / info.T18_Undersea_Street_Gate.w, 1, 1);
   }
 
   // ---------- 部品ごとに、まとめて描く ----------
