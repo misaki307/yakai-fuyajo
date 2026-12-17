@@ -457,6 +457,10 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.loading .ld { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.loading .ld-bar { width: min(320px, 60vw); height: 3px; background: rgba(118, 246, 255, 0.18); overflow: hidden; }
+.loading .ld-bar i { display: block; height: 100%; width: 0; background: currentColor; transition: width 0.6s ease; }
+.loading .ld-s { font-size: 12px; letter-spacing: 0.18em; opacity: 0.75; }
 .loading {
   position: fixed;
   inset: 0;

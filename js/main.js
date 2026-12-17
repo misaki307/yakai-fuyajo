@@ -55,6 +55,18 @@ const IDLE_TO_DEMO = KIOSK ? 40 : 75; // 何秒さわらないと自動観察に
 const NIGHT_SECONDS = 30 * 60; // 0:00→5:00 を現実の何秒で進めるか
 let hour = params.has('time') ? Math.min(4.99, Math.max(0, parseFloat(params.get('time')) || 0)) : 1.5;
 
+// 読みこみの進みぐあい（「LOADING…」の下に、いまの段階と棒。止まって見えないように）2026-12-18
+const LOAD_STEPS = 6;
+async function loadStep(i, label) {
+  const el = document.getElementById('loading');
+  if (!el) return;
+  if (!el.querySelector('.ld-bar')) el.innerHTML = '<div class="ld"><div class="ld-t">LOADING…</div><div class="ld-bar"><i></i></div><div class="ld-s"></div></div>';
+  el.querySelector('.ld-bar i').style.width = `${Math.round((i / LOAD_STEPS) * 100)}%`;
+  el.querySelector('.ld-s').textContent = `${label}（${i}/${LOAD_STEPS - 1}）`;
+  // 画面に描かせてから続ける（裏のタブでは requestAnimationFrame が来ないので、時間でも進む）
+  await Promise.race([new Promise((r) => requestAnimationFrame(() => r())), new Promise((r) => setTimeout(r, 60))]);
+}
+
 // ドットフォントが読めてから看板を描く（読めなくても2.5秒で先へ）
 await Promise.race([document.fonts.load('22px "DotGothic16"'), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
 
@@ -179,6 +191,7 @@ addEventListener('resize', () => {
 
 // ---------- 世界 ----------
 // 先に Blender のシーンを読む（街の地図をシーンに合わせて書きかえる）→ そのあと街を組み立てる
+await loadStep(1, '海の舞台を読みこんでいます');
 const stage = await loadStage(scene, { mobile: TOUCH });
 const streamScreens = buildStreamScreens(STAGE); // ラッコの配信部屋のモニター（ゲーム実況の画面）
 // 海底の起伏は、埋めこんだシーン（店・路地・公園など）の床とそのまわりでは平らに（地面がシーンの床から出て、生き物が沈んで見えないように）
@@ -193,6 +206,7 @@ TOWN.setSeabedFlat((x, z) => {
   const e = embedAt(x, z, 4) ? 0.8 : embedAt(x, z, 9) ? 0.55 : embedAt(x, z, 15) ? 0.3 : embedAt(x, z, 22) ? 0.12 : 0;
   return Math.max(e, dh < 4 ? 0.6 : dh < 10 ? 0.3 : 0);
 });
+await loadStep(2, '街を建てています');
 const streetscape = await buildStreetscape(scene, { mobile: TOUCH }); // 部品のビル・小物を道に並べる
 // 街に建てた外観の建物（stage.js の EXTERIORS）の中に、街の小物・海藻がめりこまないように消す
 {
@@ -214,6 +228,7 @@ const streetscape = await buildStreetscape(scene, { mobile: TOUCH }); // 部品�
   });
 }
 const city = buildCity(scene, { mobile: TOUCH, assetsTown: true, signs: false });
+await loadStep(3, '看板に灯りをともしています');
 const signboards = await buildSignboards(scene, { mobile: TOUCH }); // ビルの壁を埋めつくす光る看板
 const stickers = await buildStickers(scene, streetscape, { mobile: TOUCH }); // 電柱・標識・自販機・壁のステッカー
 // ネオンの光の地図：看板とお店の入口の光の色を、砂・岩・サンゴ・地面にうつす（neonfield.js）
@@ -247,6 +262,7 @@ water.setViewport(pipe.lowSize.h);
 const moonlight = buildMoonlight(scene, { mobile: TOUCH }); // 海の中へ差しこむ月の光の筋
 const fish = buildFish(scene, { mobile: TOUCH }); // 魚の群れ（外だけ）
 const deep = buildDeepSea(scene, { mobile: TOUCH }); // クラゲ・海底のカニ（外だけ）
+await loadStep(4, '海の生き物を呼んでいます');
 const jellyfish = await buildJellyfish(scene, { mobile: TOUCH }); // Blender のクラゲ6種類（外だけ）
 const seabed = buildSeabed(scene, { mobile: TOUCH, streetscape }); // 昆布の林・海草の原・泡の柱（外だけ）
 seabed.setViewport(pipe.lowSize.h);
@@ -259,6 +275,7 @@ const save = new SaveData({ persist: !KIOSK });
 const creatures = CREATURES.map((d) => new Creature(d, scene, { onEvent }));
 const diver = new Diver(scene); // 自分（ダイバー）
 // 街の住人（観察できる子と同じ種類の、ほかの子たち）も、同じ GLB を使うので一緒に読む
+await loadStep(5, '夜の住人たちを呼んでいます');
 const [townsfolk] = await Promise.all([
   buildTownsfolk(scene, { mobile: TOUCH, onFoodArrive: (a, f) => residentAtFood(a, f), venues: streetscape.venues }),
   ...creatures.map((c) => c.load()),

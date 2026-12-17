@@ -1020,14 +1020,31 @@ export function locAt(x, z) {
   }
   return STAGE.locs.outdoor;
 }
+// 埋めこんだシーンの一覧（読みこみのあいだ何万回も調べるので、配列にしておく。シーンを足したら embedsChanged()）
+//  2026-12-18 展示版の読みこみが遅い（約25秒のうち10秒がここ）→ まず外枠 E.aabb（シーンの四角と同じ）で、外ならすぐ「ちがう」
+let EMBED_LIST = null;
+function embedList() {
+  if (!EMBED_LIST) EMBED_LIST = Object.values(STAGE.embeds);
+  return EMBED_LIST;
+}
+export function embedsChanged() {
+  EMBED_LIST = null;
+}
 // (x,z) を含む、街に埋めこんだシーン（無ければ null）
 export function embedAt(x, z, margin = 0.8) {
-  for (const E of Object.values(STAGE.embeds)) if (E.view.contains(x, z, margin)) return E;
+  const m = margin < 0 ? -margin : 0; // margin が負なら外へ広がる
+  for (const E of embedList()) {
+    const b = E.aabb;
+    if (b && (x < b[0] - m || x > b[2] + m || z < b[1] - m || z > b[3] + m)) continue;
+    if (E.view.contains(x, z, margin)) return E;
+  }
   return null;
 }
 // (x,z) に、埋めこんだシーンの床や物があるか（街の小物を重ねないため）
 export function sceneCovers(x, z) {
-  for (const E of Object.values(STAGE.embeds)) {
+  for (const E of embedList()) {
+    const b = E.aabb;
+    if (b && (x < b[0] || x > b[2] || z < b[1] || z > b[3])) continue; // 外枠の外は sample も null
     const v = E.sample(x, z);
     if (v && v !== 'open') return true;
   }
@@ -1193,6 +1210,7 @@ export async function loadStage(scene, { mobile = false } = {}) {
     }
     outdoor.hinges.push(...hingesOf(model, meta, view));
     STAGE.embeds[def.id] = E;
+    embedsChanged();
   }
   // 街の地図を書きかえる（シーンの場所の建物を消す）→ そのあと、シーンの外まわりを街の地図で埋めて仕上げる
   // 道の整理で埋めない所：街に建てた外観（ラッコの配信部屋）と、街の壁にあるドアの前
