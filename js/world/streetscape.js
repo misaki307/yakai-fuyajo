@@ -32,6 +32,7 @@ import { fillSign, measureSign } from './signFont.js'; // 看板の文字は Ill
 import { KAN_LOOK, dressKanraku, roofScreen, screenMaterial, bulbMaterial } from './kanraku.js'; // 歓楽街だけの光る飾り（電光掲示板・ネオンの柱・電球の列）
 import { DISTRICT_LOOK, dressDistrict, pulseMaterial } from './districts.js'; // 音楽街・商業街・大通りの個性（住宅街はそのまま）
 import { CROSSING, crossingFree, crossingNear, crossingArea, applyCrossingGround, crossingLights, ledMaterial, addHotGlow } from './crossing.js'; // 歓楽街の入口のネオン交差点
+import { ROJI, rojiFree, rojiNear, applyRojiGround, rojiLights } from './roji.js'; // 路地裏の高層ビル・通り・広場の飲食店（2026-12-17）
 
 const loader = new GLTFLoader();
 const NOKAN = typeof location !== 'undefined' && /[?&]nokan\b/.test(location.search); // 見くらべ用：?nokan で歓楽街・各エリアの個性の飾りを出さない
@@ -43,16 +44,31 @@ const WHITE = new THREE.Color(1, 1, 1);
 // band：通りに並ぶビルの高さの幅（m）。となりのビルとは高さが近いものを選ぶ（通りの壁がそろう）
 // narrow：すき間をうめる細いビル（エリアに合うものだけ。歓楽街の無料案内所が住宅街に出ないように）
 // 2026-12-13「雰囲気が合っていない・建物をエリアごとにそろえて」→ 種類ごとにまとめた（住宅街は住まいと町の店、商業街は店、音楽街は音楽の店…）
+// 歓楽街の新しいビル（tools/district_bldg_to_glb.py → models/assets/kan1〜6.glb・towers_c.glb）
+const KAN_LOW = ['D15_Jelly_Lounge_O', 'D16_Shell_Theater_O', 'D17_LED_Dance_Club_O']; // 低い店（6〜14m）
+const KAN_TALL = ['D18_Screen_Tower_O', 'D19_Round_LED_Tower_O', 'D20_Terrace_Night_O', 'D21_Twin_Atrium_O', 'D22_Folding_Screen_O', 'D23_Vertical_LED_O',
+  'D24_Coral_Arch_O', 'D25_Fin_Show_O', 'D26_Spiral_Rock_O', 'D27_Shelf_Coral_Club_O', 'D28_Jelly_Neon_Club_O', 'D29_Fish_Screen_O',
+  'R01_Stair_Tenant_C', 'R02_Tile_Tower_C', 'R03_Pipe_Works_C', 'R04_Stepped_Inn_C', 'R05_Fin_Slim_C', 'R06_Cooling_Tower_C', 'R07_Market_Tower_C', 'R08_Coral_Apartment_C']; // 高いビル（30〜48m）
+const KAN_NEW = new Set([...KAN_LOW, ...KAN_TALL]);
+const KAN_PROPS = ['D31_Coral_Planter_O', 'D33_Reef_Cluster_O']; // 新しいビルの前の、枝珊瑚の植えこみ・付着礁
+// 正面がほとんど扉と丸い壁のビル：植えこみを置かない幅（通りにそった 0〜1）
+const DOOR_SPAN = { D17_LED_Dance_Club_O: [0, 1] };
+const OWN = (n) => n[0] === 'D' || n[0] === 'R'; // 部品そのままの色・電飾のビル（壁を塗らない・飾りを足さない）
 const STYLE = {
-  roji: { band: [4, 10], set: ['D04_Terrace_Bar_H', 'D04_Terrace_Bar_K', 'N01_Tide_Ramen', 'N02_Seabed_Izakaya', 'N09_Fish_Diner', 'N06_Wharf_Market', 'B20_Izakaya_Lanterns', 'B13_Bar', 'B09_Ramen_Shop', 'B12_Closed_Shop', 'V01_alley_izakaya'], narrow: ['B20_Izakaya_Lanterns', 'B13_Bar', 'B12_Closed_Shop'] }, // 路地裏：低い飲み屋の並び
+  // 2026-12-17「路地裏こういう店をメインにおいて（Yakai_Dining_Blocks）」→ 路地裏の通りは飲食店のビル D09〜D14 を中心に（favor で選ばれやすく）。低い提灯の居酒屋・バーを少しだけ
+  roji: { band: [4, 17], favor: 8, set: ['D09_Dining_Corner_O', 'D10_Terrace_Diner_O', 'D11_Ramen_Wedge_O', 'D12_Sushi_Slim_O', 'D13_Charcoal_Tavern_O', 'D14_Bridge_Kappo_O', 'B20_Izakaya_Lanterns', 'N02_Seabed_Izakaya', 'B13_Bar'], narrow: ['B20_Izakaya_Lanterns', 'B13_Bar', 'B12_Closed_Shop'] }, // 路地裏：飲食店の並び
   snack: { band: [4, 13], set: ['D02_Stair_Alley_K', 'D02_Stair_Alley_H', 'D04_Terrace_Bar_K', 'D04_Terrace_Bar_H', 'N02_Seabed_Izakaya', 'B13_Bar', 'B20_Izakaya_Lanterns', 'B12_Closed_Shop', 'N09_Fish_Diner', 'V02_alley_snack', 'V01_alley_izakaya', 'B01_Narrow_Tenant'], narrow: ['B13_Bar', 'B20_Izakaya_Lanterns', 'B01_Narrow_Tenant'] },
-  kyaba: { band: [8, 32], set: ['D01_Neon_Corner_K', 'D02_Stair_Alley_K', 'D01_Neon_Corner_H', 'D03_Glass_Hall_K', 'D04_Terrace_Bar_K', 'N03_Deep_Arcade', 'N04_Karaoke_Tower', 'N07_Night_Hotel', 'B16_Love_Hotel_Lumina', 'B17_Free_Information_Center', 'B18_Internet_Manga_Cafe', 'B10_Arcade', 'B05_Small_Hotel', 'B01_Narrow_Tenant', 'B14_Slim_Mixed_Use', 'V04_karaoke', 'V05_host_tower'], narrow: ['B14_Slim_Mixed_Use', 'B17_Free_Information_Center', 'B01_Narrow_Tenant'] }, // 歓楽街：ネオンのホテル・カラオケ・ゲームセンター
-  host: { band: [12, 48], set: ['D01_Neon_Corner_H', 'D02_Stair_Alley_H', 'D03_Glass_Hall_H', 'D03_Glass_Hall_K', 'B03_Glass_Tower', 'B14_Slim_Mixed_Use', 'N07_Night_Hotel', 'B16_Love_Hotel_Lumina', 'B05_Small_Hotel', 'B01_Narrow_Tenant', 'V05_host_tower', 'V08_glass_hotel'], narrow: ['B14_Slim_Mixed_Use', 'B01_Narrow_Tenant'] },
+  // 2026-12-17「これを歓楽街に設置して（Yakai_Neon_Quarter・LED_Towers・LED_Avenue・Reef_Landmarks・珊瑚の歓楽街・Neon_Festival）。地味な建物と置き換えて」
+  //  「この茶色い建物消して。路地裏の高いビル（Yakai_Alley_Towers）に変えて。小さい建物も、さっき送ったのに」
+  //  → 歓楽街（キャバ・ホスト）の通りから、単色の箱のビル（雑居ビル B01・細長いビル B14・小さなホテル B05・漫画喫茶 B18・ガラスのタワー B03・
+  //    ナイトホテル N07・V04/V05/V08 のタワー）を外し、新しいネオンのビル D15〜D29 と路地裏の高層ビル R01〜R08（_C）を中心に（favor）
+  kyaba: { band: [6, 48], favor: 6, set: [...KAN_LOW, ...KAN_TALL, 'D01_Neon_Corner_K', 'D02_Stair_Alley_K', 'D01_Neon_Corner_H', 'D03_Glass_Hall_K', 'D04_Terrace_Bar_K', 'N03_Deep_Arcade', 'N04_Karaoke_Tower', 'B16_Love_Hotel_Lumina', 'B10_Arcade'], narrow: ['D04_Terrace_Bar_K', 'D02_Stair_Alley_K'] }, // 歓楽街：ネオンのクラブ・LED のビル・ゲームセンター
+  host: { band: [10, 48], favor: 6, set: [...KAN_LOW, ...KAN_TALL, 'D01_Neon_Corner_H', 'D02_Stair_Alley_H', 'D03_Glass_Hall_H', 'D03_Glass_Hall_K', 'D04_Terrace_Bar_H', 'B16_Love_Hotel_Lumina'], narrow: ['D04_Terrace_Bar_H', 'D02_Stair_Alley_H'] },
   dj: { band: [5, 42], favor: 5, set: ['D05_Live_Hall_O', 'D06_Record_Shop_O', 'D07_Sunken_Club_O', 'D08_Studio_Tower_O', 'D01_Neon_Corner_M', 'D02_Stair_Alley_M', 'N10_Abyss_Club', 'N11_Record_Store', 'N04_Karaoke_Tower', 'B21_Live_House', 'B11_Parking_Garage', 'V07_music_stack', 'V04_karaoke'], narrow: ['N11_Record_Store', 'B14_Slim_Mixed_Use'] }, // 音楽街：クラブ・レコード・ライブハウスとコンクリート
   konbini: { band: [4, 38], set: ['D06_Record_Shop_O', 'D08_Studio_Tower_O', 'B18_Internet_Manga_Cafe', 'B06_Department_Store', 'V06_department'], narrow: ['B14_Slim_Mixed_Use', 'B17_Free_Information_Center'] }, // 商業街：レコード店・スタジオ・漫画喫茶・デパート
-  taxi: { band: [10, 55], set: ['B06_Department_Store', 'D08_Studio_Tower_O', 'D05_Live_Hall_O', 'B03_Glass_Tower', 'B25_Multistory_Car_Park', 'B05_Small_Hotel', 'N07_Night_Hotel', 'V06_department', 'V08_glass_hotel', 'V09_twin_tower'], narrow: ['B14_Slim_Mixed_Use', 'B01_Narrow_Tenant'] }, // 大通り：オフィス・ガラスのビル・デパート
+  taxi: { band: [10, 55], set: ['B06_Department_Store', 'B03_Glass_Tower', 'B25_Multistory_Car_Park', 'B05_Small_Hotel', 'N07_Night_Hotel', 'V06_department', 'V08_glass_hotel', 'V09_twin_tower'], narrow: ['B14_Slim_Mixed_Use', 'B01_Narrow_Tenant'] }, // 大通り：オフィス・ガラスのビル・デパート
   jutaku: { band: [4, 20], set: ['B04_Apartment', 'V03_apartment', 'N08_Coin_Laundry', 'B07_Laundry', 'B15_Concrete_Annex', 'B12_Closed_Shop', 'B19_Gyudon_Shop', 'B01_Narrow_Tenant'], narrow: ['B12_Closed_Shop', 'B01_Narrow_Tenant'] }, // 住宅街：マンションと町の小さな店（ネオンの店は置かない）
-  highway: { band: [6, 14], set: ['B11_Parking_Garage', 'B25_Multistory_Car_Park', 'D06_Record_Shop_O', 'B26_Coin_Parking_Entrance'], narrow: ['B26_Coin_Parking_Entrance', 'B12_Closed_Shop'] },
+  highway: { band: [6, 14], set: ['B11_Parking_Garage', 'B25_Multistory_Car_Park', 'B26_Coin_Parking_Entrance'], narrow: ['B26_Coin_Parking_Entrance', 'B12_Closed_Shop'] },
 };
 // D〜：細かいネオンのビル（tools/district_bldg_to_glb.py → models/assets/district.glb・district2.glb）。色ちがいは _K 歓楽街 ピンク／_H ホスト街 赤と金／_M 音楽街 青とすみれ
 //   D01 ネオン角ビル・D02 階段の横丁（_K _H _M）、D03 斜めガラスの会館・D04 段丘のバー（歓楽街だけ：_K _H。2026-12-15「歓楽街に追加」）
@@ -100,7 +116,7 @@ function paintFor(zone, name) {
 }
 const NARROW = ['B14_Slim_Mixed_Use', 'B17_Free_Information_Center', 'B01_Narrow_Tenant']; // すき間をうめる細いビル
 const V_SKY = ['V10_terrace', 'V11_spire', 'V12_crown']; // 67〜95m（街の目印になるタワー）
-const SKY_ZONES = new Set(['kanraku', 'shogyo', 'odori', 'ongaku']);
+const SKY_ZONES = new Set(['shogyo', 'odori', 'ongaku']); // 2026-12-17 歓楽街には単色の目印タワーを立てない（新しいビルで高低差）
 // 高低差（2026-12-13）：低い店のすぐうしろに高層ビルがそびえる、谷のような街に
 //  ・通りのビル：となりと高さをそろえすぎない。のびる形のビル（STRETCH）はときどき縦にのばす
 //  ・区画の奥（ビルの裏のかたまり）にも、高層ビルを立てる（BACK_TOWERS。通りの低い店の奥にそびえる）
@@ -109,13 +125,13 @@ const TOP_H = 112;
 const STRETCH = new Set(['B03_Glass_Tower', 'B14_Slim_Mixed_Use', 'N07_Night_Hotel', 'N04_Karaoke_Tower', 'V04_karaoke', 'V05_host_tower', 'V06_department', 'V07_music_stack', 'V08_glass_hotel', 'V09_twin_tower']);
 // 区画の奥の高層ビルも、生活圏に合うものだけ（住宅街に音楽のビル・ホストのタワーを立てない）
 const BACK_TOWERS = {
-  kanraku: ['V05_host_tower', 'V08_glass_hotel', 'V04_karaoke', 'V12_crown', 'B03_Glass_Tower'],
+  kanraku: KAN_TALL, // 2026-12-17 歓楽街は新しいビルと路地裏の高層ビルに（単色のタワーをやめた）
   ongaku: ['V07_music_stack', 'V04_karaoke', 'V11_spire', 'B03_Glass_Tower'],
   shogyo: ['V06_department', 'V09_twin_tower', 'V10_terrace', 'B03_Glass_Tower'],
   odori: ['V09_twin_tower', 'V08_glass_hotel', 'V06_department', 'V11_spire', 'V12_crown', 'B03_Glass_Tower'],
   jutaku: ['V03_apartment', 'B04_Apartment', 'V10_terrace'],
 };
-const BACK_TOWER_H = { kanraku: [40, 112], ongaku: [36, 100], shogyo: [34, 104], odori: [50, 112], jutaku: [18, 44] };
+const BACK_TOWER_H = { kanraku: [34, 62], ongaku: [36, 100], shogyo: [34, 104], odori: [50, 112], jutaku: [18, 44] };
 // 海の建築（Ocean Architecture）：1つずつ。O06 は道をまたぐ門
 const OCEAN = ['O01_Tidal_Fold', 'O02_Current_Vortex', 'O03_Origami_Reef', 'O04_Pelagic_Capsule', 'O05_Checker_Current'];
 const GATE = 'O06_Abyss_Gate';
@@ -124,7 +140,7 @@ const BAGS = ['L01_Trash_Bag_Black', 'L02_Trash_Bag_White', 'L03_Trash_Bag_Blue'
 const CANS = ['L04_Empty_Can_Red', 'L05_Empty_Can_Blue', 'L06_Empty_Can_Green', 'L07_Crushed_Can'];
 const VENDING = ['L10_Vending_DRINK', 'L11_Vending_OCEAN', 'L12_Vending_24H', 'L13_Vending_COFFEE', 'P01_Red_Vending', 'P02_Blue_Vending', 'P03_White_Vending'];
 // 食べ物の店（N01・N02・N09）の前：屋台・ちょうちん・丸いす・ガスボンベ・立て看板
-const FOOD_SHOPS = new Set(['N01_Tide_Ramen', 'N02_Seabed_Izakaya', 'N09_Fish_Diner', 'N06_Wharf_Market', 'B09_Ramen_Shop', 'B20_Izakaya_Lanterns', 'B19_Gyudon_Shop']);
+const FOOD_SHOPS = new Set(['D09_Dining_Corner_O', 'D10_Terrace_Diner_O', 'D11_Ramen_Wedge_O', 'D12_Sushi_Slim_O', 'D13_Charcoal_Tavern_O', 'D14_Bridge_Kappo_O', 'N01_Tide_Ramen', 'N02_Seabed_Izakaya', 'N09_Fish_Diner', 'N06_Wharf_Market', 'B09_Ramen_Shop', 'B20_Izakaya_Lanterns', 'B19_Gyudon_Shop']);
 const BIKES = ['L21_City_Bicycle_Blue', 'L22_City_Bicycle_Red'];
 const ROAD_SIGNS = ['T05_Road_Sign_1', 'T06_Road_Sign_2', 'T07_Road_Sign_3', 'T08_Road_Sign_4', 'T09_Road_Sign_5', 'T10_Road_Sign_6'];
 const HOST_FLAT = ['T11_Host_Sign_Noir', 'T13_Host_Sign_Lunar', 'T15_Host_Sign_Midnight'];
@@ -250,6 +266,7 @@ function backFacade(mat) {
     );
     sh.fragmentShader = 'uniform float uLit;\nuniform vec3 uWinCols[5];\nvarying vec3 vBk;\nvarying vec3 vBW;\nvarying vec3 vBN;\n' +
       'float ykH1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n' +
+      'float ykBand(float lo, float hi, float x, float w){ w *= 0.75; return smoothstep(lo - w, lo + w, x) * (1.0 - smoothstep(hi - w, hi + w, x)); }\n' +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -261,6 +278,8 @@ function backFacade(mat) {
             float sd = vBk.x, kind = vBk.y, top = vBk.z;
             float y = vBW.y;
             if (abs(bn.y) < 0.5) {
+              // 2026-12-17「建物がガビガビ」→ 窓・階の線・すじを、ふちのなめらかな形に（fwidth で 1 画素ぶんぼかす）。
+              // 遠くで窓が画素より小さくなったら、窓の平均の色に溶かす（チラチラ・モアレを出さない）
               float u = abs(bn.x) > abs(bn.z) ? vBW.z : vBW.x;
               float fy = y / 3.2;
               float fl = floor(fy), fv = fract(fy);
@@ -268,50 +287,51 @@ function backFacade(mat) {
               float fu = u / cw + sd * 13.0;
               float cl = floor(fu), cu = fract(fu);
               float h = ykH1(vec2(cl, fl) + sd * 31.0);
+              float au = max(fwidth(fu), 1e-4), av = max(fwidth(fy), 1e-4);
+              float far = smoothstep(0.12, 0.4, max(au, av)); // 1 つの窓が数画素しかない遠さ
               vec3 c = diffuseColor.rgb;
-              // 雨だれのよごれ（縦のすじ）と、上ほど少し明るい
-              float st = ykH1(vec2(floor(u * 1.7 + sd * 50.0), 3.0));
-              c *= 0.82 + 0.22 * st * (0.5 + 0.5 * fv) + 0.08 * smoothstep(0.0, 30.0, y);
+              // 雨だれのよごれ（縦のすじ）：やわらかい波に（細い縞はチラつくので）
+              float st = 0.5 + 0.5 * sin(u * 1.9 + sd * 40.0) * sin(u * 0.73 + sd * 9.0);
+              c *= 0.84 + 0.18 * st * (0.5 + 0.5 * fv) + 0.08 * smoothstep(0.0, 30.0, y);
               // 階のさかい（床の厚み）
-              c *= 1.0 - 0.3 * step(fv, 0.07);
+              c *= 1.0 - 0.3 * (1.0 - ykBand(0.07, 1.0, fv, av)) * (1.0 - far);
               // 屋上のふち（手すり）
-              c *= 1.0 - 0.35 * step(top - 0.45, y);
-              float w = 0.0;
-              if (kind < 0.5) w = step(0.18, cu) * step(cu, 0.82) * step(0.3, fv) * step(fv, 0.86);
-              else if (kind < 1.5) w = step(0.4, cu) * step(cu, 0.6) * step(0.4, fv) * step(fv, 0.78) * step(0.55, h);
-              else w = step(0.32, fv) * step(fv, 0.72);
-              // 1階：シャッター（横の細いすじ）か、ガラスの入口
+              c *= 1.0 - 0.35 * smoothstep(top - 0.45 - fwidth(y), top - 0.45 + fwidth(y), y);
+              float w = 0.0, wAvg = 0.0;
+              if (kind < 0.5) { w = ykBand(0.18, 0.82, cu, au) * ykBand(0.3, 0.86, fv, av); wAvg = 0.64 * 0.56; }
+              else if (kind < 1.5) { w = ykBand(0.4, 0.6, cu, au) * ykBand(0.4, 0.78, fv, av) * step(0.55, h); wAvg = 0.2 * 0.38 * 0.45; }
+              else { w = ykBand(0.32, 0.72, fv, av); wAvg = 0.4; }
+              // 1階：シャッターか、ガラスの入口
               bool shutter = fl < 0.5 && h < 0.55;
-              if (fl < 0.5) w = shutter ? 0.0 : step(0.12, cu) * step(cu, 0.88) * step(0.12, fv) * step(fv, 0.78);
-              w *= step(y, top - 0.8); // 屋上のふちにはかからない
-              // 窓：わく（明るいふち）と、上が明るく映るガラス
-              float frame = w * (1.0 - step(0.035, min(min(cu - 0.18, 0.82 - cu), min(fv - 0.3, 0.86 - fv)) + (kind > 0.5 || fl < 0.5 ? 1.0 : 0.0)));
+              if (fl < 0.5) { w = shutter ? 0.0 : ykBand(0.12, 0.88, cu, au) * ykBand(0.12, 0.78, fv, av); wAvg = shutter ? 0.0 : 0.5; }
+              w *= 1.0 - smoothstep(top - 0.8 - fwidth(y), top - 0.8, y); // 屋上のふちにはかからない
+              w = mix(w, wAvg, far);
+              // 窓：上が明るく映るガラス（わくの細い線はやめた：遠くで点々になるので）
               vec3 glass = mix(vec3(0.05, 0.09, 0.12), vec3(0.2, 0.32, 0.38), smoothstep(0.3, 0.9, fv) * 0.6 + 0.15 * h);
               c = mix(c, glass, w);
-              c = mix(c, vec3(0.55, 0.6, 0.62), frame * 0.6);
-              if (shutter) c *= fv < 0.82 ? 0.78 + 0.22 * step(0.5, fract(y * 7.0)) : 0.7;
-              // 根もと：海藻とフジツボ（ところどころ高くまで）
-              float lim = 1.2 + 1.4 * ykH1(vec2(floor(u * 0.6), sd));
+              if (shutter) c *= mix(fv < 0.82 ? 0.8 + 0.2 * (0.5 + 0.5 * sin(y * 44.0)) : 0.7, 0.85, smoothstep(0.2, 0.6, fwidth(y * 7.0)));
+              // 根もと：海藻とフジツボ（ところどころ高くまで）。点々はやめて、ゆるいまだらに
+              float lim = 1.2 + 1.4 * (0.5 + 0.5 * sin(u * 0.6 + sd * 20.0));
               float alg = 1.0 - smoothstep(lim * 0.5, lim, y);
-              float dots = ykH1(floor(vec2(u, y) * 7.0));
-              c = mix(c, vec3(0.13, 0.22, 0.11) + vec3(0.16, 0.15, 0.1) * step(0.82, dots), alg * 0.8);
+              float dots = 0.5 + 0.5 * sin(u * 5.0 + sin(y * 4.0)) * sin(y * 6.0 + u);
+              c = mix(c, vec3(0.13, 0.22, 0.11) + vec3(0.12, 0.11, 0.07) * dots * (1.0 - far), alg * 0.8);
               diffuseColor.rgb = c;
               float lit = step(1.0 - uLit, ykH1(vec2(cl * 1.3, fl * 2.1) + sd * 7.0));
-              // 明かり：ブラインド（横すじ）の窓と、カーテンの窓。1階の入口は少し暗め
-              float blind = h > 0.5 ? 0.55 + 0.45 * step(0.45, fract(fv * 14.0)) : 0.75 + 0.25 * smoothstep(0.2, 0.9, fv);
-              ykWin = w * lit * blind * (fl < 0.5 ? 0.5 : 1.0);
+              // 明かり：ブラインドの窓（横すじは近くだけ）と、カーテンの窓。1階の入口は少し暗め
+              float bl = mix(0.55 + 0.45 * (0.5 + 0.5 * sin(fv * 88.0)), 0.78, smoothstep(0.15, 0.5, av * 14.0));
+              float blind = h > 0.5 ? bl : 0.75 + 0.25 * smoothstep(0.2, 0.9, fv);
+              ykWin = w * mix(lit, uLit, far) * blind * (fl < 0.5 ? 0.5 : 1.0);
               int wi = int(floor(ykH1(vec2(cl, fl * 3.0) + sd) * 4.99));
               ykWC = wi == 0 ? uWinCols[0] : wi == 1 ? uWinCols[1] : wi == 2 ? uWinCols[2] : wi == 3 ? uWinCols[3] : uWinCols[4];
             } else if (bn.y > 0.5) {
               // 屋上：コンクリの板の目地と、砂・海藻のまだら
               vec2 q = vBW.xz;
-              vec3 c = vec3(0.27, 0.3, 0.32) * (0.92 + 0.16 * ykH1(floor(q / 9.0))); // 屋上はどのかたまりも同じコンクリの色（1マスごとの細長いかたまりで、しまもようにならないように）
-              vec2 g = abs(fract(q / 3.0) - 0.5);
-              c *= 1.0 - 0.1 * step(0.47, max(g.x, g.y));
+              // 2026-12-17「市松模様に見える」→ 9m ごとの色むら・3m の目地・33cm のまだらをやめ、なめらかな色むらだけに
+              vec3 c = vec3(0.27, 0.3, 0.32) * (0.94 + 0.1 * sin(q.x * 0.11 + sd * 5.0) * sin(q.y * 0.13 - sd * 3.0));
               float m1 = sin(q.x * 0.35 + sin(q.y * 0.27) * 2.0) * sin(q.y * 0.31 + sd * 6.0);
-              float m2 = ykH1(floor(q * 3.0));
+              float m2 = 0.5 + 0.5 * sin(q.x * 1.3 + q.y * 0.9);
               c = mix(c, vec3(0.42, 0.4, 0.32), smoothstep(0.2, 0.7, m1) * 0.6);
-              c = mix(c, vec3(0.14, 0.26, 0.12) + 0.05 * m2, smoothstep(0.35, 0.8, -m1) * 0.75);
+              c = mix(c, vec3(0.14, 0.26, 0.12) + 0.04 * m2, smoothstep(0.35, 0.8, -m1) * 0.75);
               diffuseColor.rgb = c;
             }
           }`,
@@ -564,7 +584,7 @@ function sandDecalMaterial(m) {
 }
 
 export async function buildStreetscape(scene, { mobile = false } = {}) {
-  const KITS = ['assets', 'vertical', 'street', 'ocean', 'seabed', 'crossing', 'district', 'district2', 'district3', 'district4']; // models/assets/ の部品集（seabed：夜海不夜城の道路と海底 / crossing：歓楽街の入口の交差点）
+  const KITS = ['assets', 'vertical', 'street', 'ocean', 'seabed', 'crossing', 'district', 'district2', 'district3', 'district4', 'alley', 'dining', 'towers', 'towers_c', 'kan1', 'kan2', 'kan3', 'kan4', 'kan5', 'kan6', 'mus1', 'mus2']; // models/assets/ の部品集（seabed：夜海不夜城の道路と海底 / crossing：歓楽街の入口の交差点 / alley：路地裏の小物 / towers：路地裏の高層ビルと通り）
   MOBILE = mobile;
   const loaded = await Promise.all(KITS.map((k) => Promise.all([loader.loadAsync(`models/assets/${k}.glb`), fetch(`models/assets/${k}.json`).then((r) => r.json())])));
   const gltf = loaded[0][0];
@@ -579,11 +599,12 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   };
   // ビル・海の建築の、本当の壁と屋上を測っておく（看板・ネオン・屋上の物を、浮かせずに付けるため）
   for (const name of Object.keys(info)) {
-    if (!/^[BNVOD]\d/.test(name) || SHAPE[name]) continue;
+    if (!/^[BNVODR]\d/.test(name) || SHAPE[name]) continue;
     const node = nodeOf(name);
     if (node) SHAPE[name] = measureModel(node);
   }
   applyCrossingGround(TOWN); // 歓楽街の入口の交差点：建物の足もとと、空けておく店先を地図に（ビルを並べる前に）
+  applyRojiGround(TOWN, info); // 路地裏：高層ビルと通り・広場の飲食店の足もと、空けておく所
   const group = new THREE.Group();
   scene.add(group);
   roofGroup = group; // 屋上の設備（roofKit）もここに
@@ -612,6 +633,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   const freeGround = (x, z, wallOk = false) => {
     if (sceneCovers(x, z) || embedAt(x, z, 0.5)) return false;
     if (!crossingFree(x, z)) return false; // 交差点の建物・店先の機械・植え込みのまわり
+    if (!rojiFree(x, z)) return false; // 路地裏の高層ビル・通り・広場の飲食店のまわり
     if (TOWN.heightAt(x, z) > 0) return false;
     if (!wallOk && TOWN.distAt(x, z) < 0.3) return false;
     if (TOWN.HUB.ready && Math.hypot(x - TOWN.HUB.x, z - TOWN.HUB.z) < TOWN.HUB.r + 2) return false; // 中央広場の上には置かない
@@ -629,7 +651,51 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   const built = new Uint8Array(TOWN.HEIGHT.length);
   // ビルの正面の前・横のすぐそば（1m 弱）：「ビルの裏のかたまり」で埋めない（細い柱が正面にめりこんで見えないように）
   const nearFront = new Uint8Array(TOWN.HEIGHT.length);
-  const raise = (cx, cz, tx, tz, w, d, h, nx = null, nz = null) => {
+  // 2026-12-18「追加した建物を、そのエリアの生き物が利用しているように」：新しいビルの入口（townsfolk.js が住人を店先に）
+  //  { x, z：入口（壁の前）, fx, fz：正面の向き, tx, tz：壁にそった向き, w：店の幅, area：エリアの id, name }
+  const venues = [];
+  const musicPlaced = [];
+  const VENUE_AREAS = new Set(['kyaba', 'host', 'roji', 'dj']);
+  // 模型の本当の足もと（measureModel の foot）から、固いマス（1m）とその高さを出す：Map(k → 高さ)。測れない部品は null
+  //  1m のマスの中の 4 点を見て、どれかに地面までとどく面（lo × sy < 2.6m）があれば固い。高さはその点の面のいちばん高い所
+  const FOOT_SUB = [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]];
+  const modelCells = (name, cx, cz, yaw, sx, sy, sz) => {
+    const F = SHAPE[name.split('#')[0]]?.foot;
+    if (!F) return null;
+    const tx = Math.cos(yaw), tz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const R = Math.ceil(F.R * Math.max(sx, sz)) + 1;
+    const out = new Map();
+    for (let z = Math.floor(cz - R); z <= cz + R; z++) {
+      for (let x = Math.floor(cx - R); x <= cx + R; x++) {
+        const i = x - TOWN.GRID.x0, j = z - TOWN.GRID.z0;
+        if (i < 0 || j < 0 || i >= TOWN.GRID.w || j >= TOWN.GRID.h) continue;
+        let top = 0;
+        for (const [ox, oz] of FOOT_SUB) {
+          const dx = x + 0.5 + ox - cx, dz = z + 0.5 + oz - cz;
+          const lx = (dx * tx + dz * tz) / sx, lz = (dx * fx + dz * fz) / sz;
+          const a = Math.floor((lx - F.x0) / F.cell), b = Math.floor((lz - F.z0) / F.cell);
+          if (a < 0 || b < 0 || a >= F.nx || b >= F.nz) continue;
+          const q = b * F.nx + a;
+          if (F.lo[q] * sy < 2.6 && F.hi[q] * sy > top) top = F.hi[q] * sy;
+        }
+        if (top >= 0.8) out.set(j * TOWN.GRID.w + i, Math.min(255, Math.ceil(top)));
+      }
+    }
+    return out;
+  };
+  // 世界の点 (wx, wz) の下に、模型の地面までとどく固い面（壁・カウンター・柱）があるか（0.5m の足もとの地図）
+  const footSolid = (name, cx, cz, yaw, sx, sy, sz, wx, wz) => {
+    const F = SHAPE[name.split('#')[0]]?.foot;
+    if (!F) return false;
+    const dx = wx - cx, dz = wz - cz;
+    const lx = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / sx, lz = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / sz;
+    const a = Math.floor((lx - F.x0) / F.cell), b = Math.floor((lz - F.z0) / F.cell);
+    if (a < 0 || b < 0 || a >= F.nx || b >= F.nz) return false;
+    const q = b * F.nx + a;
+    return F.lo[q] * sy < 1.2 && F.hi[q] * sy > 1.8; // 背の高い壁（低いカウンターやベンチではなく）
+  };
+  // cells（modelCells）があれば、長方形の中でも模型の無いマスは「ひらけた所」（nearFront：裏のかたまりで埋めない・地面）にする
+  const raise = (cx, cz, tx, tz, w, d, h, nx = null, nz = null, cells = null) => {
     const top = Math.min(255, Math.ceil(h));
     const R = Math.ceil(Math.hypot(w, d) / 2) + 2;
     const SIDE = 0.6;
@@ -644,7 +710,12 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
         if (i < 0 || j < 0 || i >= TOWN.GRID.w || j >= TOWN.GRID.h) continue;
         const k = j * TOWN.GRID.w + i;
         if (along <= w / 2 && Math.abs(dz * tx - dx * tz) <= d / 2) {
-          if (built[k] < top) built[k] = top;
+          if (cells) {
+            const c = cells.get(k);
+            if (c) {
+              if (built[k] < c) built[k] = c;
+            } else if (!built[k]) nearFront[k] = 1;
+          } else if (built[k] < top) built[k] = top;
           continue;
         }
         if (nx === null) continue;
@@ -774,6 +845,9 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   // 交差点の建物・小物・空けておく店先も、重なり防止に（ここにはふつうのビルを建てない）
   for (const p of CROSSING.PIECES) if (p.kind !== 'deco') occupy(boxOf(p.x, p.z, Math.cos(p.yaw), -Math.sin(p.yaw), p.w, p.d));
   for (const R of CROSSING.CLEAR_RECTS) occupy(boxOf(R.x, R.z, R.ux, R.uz, R.w, R.d));
+  // 路地裏の建物・空けておく所も
+  for (const p of ROJI.PIECES) if (p.rect && p.kind !== 'lane') occupy(boxOf(p.rect.x, p.rect.z, p.rect.ux, p.rect.uz, p.rect.w, p.rect.d));
+  for (const [x0, z0, x1, z1] of ROJI.CLEARS) occupy(boxOf((x0 + x1) / 2, (z0 + z1) / 2, 1, 0, x1 - x0, z1 - z0));
   // 海の建築の足もとも、重なり防止に入れておく（門は左右の柱だけ）
   for (const m of marks) {
     if (m.gate) {
@@ -903,16 +977,16 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
     f.slots = [];
     while (s < f.len / 2 - 1.2) {
       const rest = f.len / 2 - s;
-      const fits = (n) => info[n] && info[n].w * 0.85 <= rest && info[n].d * (n === CLUB ? 0.7 : 0.42) <= avail && n !== prev && n !== prev2 && (n !== CLUB || (nCount[CLUB] || 0) < CLUB_MAX);
+      const fits = (n) => info[n] && info[n].w * 0.85 <= rest && info[n].d * (n === CLUB ? 0.7 : KAN_NEW.has(n) ? 0.7 : 0.42) <= avail && n !== prev && n !== prev2 && (n !== CLUB || (nCount[CLUB] || 0) < CLUB_MAX);
       let cands = st.set.filter((n) => fits(n) && info[n].h >= H * 0.55 && info[n].h <= Math.min(H * 1.6, cap * 1.15));
       if (!cands.length) cands = st.set.filter((n) => fits(n) && info[n].h <= cap * 1.15);
       if (st.set.includes(CLUB) && fits(CLUB) && !cands.includes(CLUB) && r() < 0.8) cands.push(CLUB); // 半地下のクラブは低いので、高さで外さない（地面より上は 5m ほど）
-      // 音楽街（favor）：音楽のビル（D）は高さが合わなくても候補に入れ、選ばれやすくする
-      if (st.favor) for (const n of st.set) if (n[0] === 'D' && n !== CLUB && fits(n) && !cands.includes(n) && info[n].h <= cap * 1.15) cands.push(n);
+      // 音楽街・路地裏（favor）：D のビル（音楽のビル・飲食店のビル）は高さが合わなくても候補に入れ、選ばれやすくする
+      if (st.favor) for (const n of st.set) if (OWN(n) && n !== CLUB && fits(n) && !cands.includes(n) && info[n].h <= cap * 1.15) cands.push(n);
       if (!cands.length) cands = NARROW_HERE.filter((n) => fits(n) && info[n].h <= cap * 1.3);
       // 街の目印になるタワー：大通りぞいの奥行きのある区画に、ほかのタワーから離して
       let name = null;
-      if (SKY_ZONES.has(zone) && skies.length < SKY_MAX && avail >= 10 && f.across >= 8 && r() < 0.2) {
+      if (SKY_ZONES.has(zone) && f.area?.id !== 'roji' && skies.length < SKY_MAX && avail >= 10 && f.across >= 8 && r() < 0.2) {
         const cand = pick(V_SKY);
         const cx = f.x + tx * (s + info[cand].w / 2);
         const cz = f.z + tz * (s + info[cand].w / 2);
@@ -936,7 +1010,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
         const ref = prevH ?? H;
         let tot = 0;
         const wts = cands.map((n) => {
-          const wt = ((st.favor && n[0] === 'D') ? st.favor : 1) / (1 + Math.abs(info[n].h - ref) / 16) / (1 + (nCount[n] || 0) / 60); // となりと高さが近すぎないように（高低差）
+          const wt = ((st.favor && OWN(n)) ? st.favor : 1) / (1 + Math.abs(info[n].h - ref) / 16) / (1 + (nCount[n] || 0) / 60); // となりと高さが近すぎないように（高低差）
           tot += wt;
           return wt;
         });
@@ -974,7 +1048,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
         prevH = null;
         continue;
       }
-      const dMin = Math.min(Math.max(2.2, a.d * (name === CLUB ? 0.85 : 0.42)), d);
+      const dMin = Math.min(Math.max(2.2, a.d * (name === CLUB ? 0.85 : KAN_NEW.has(name) ? 0.7 : 0.42)), d);
       let box = null;
       for (; d >= dMin; d -= 0.75) {
         const b = boxOf(f.x + tx * along - f.nx * (d / 2), f.z + tz * along - f.nz * (d / 2), tx, tz, w, d);
@@ -992,7 +1066,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       const sz = d / a.d;
       let sy = rand(0.92, 1.14); // 高さを少しずつ変える（屋根の線がそろいすぎないように）
       // のびる形のビルは、ときどき縦にのばして高層に（細い道ぞいはのばさない）
-      if (STRETCH.has(name) && cap === Infinity && r() < 0.45 && !crossingNear(box.x, box.z, 30)) sy = Math.min(rand(1.3, 2.4), TOP_H / a.h);
+      if (STRETCH.has(name) && cap === Infinity && r() < 0.45 && !crossingNear(box.x, box.z, 30) && !rojiNear(box.x, box.z, 30)) sy = Math.min(rand(1.3, 2.4), TOP_H / a.h);
       // タワーは 85〜112m に
       if (V_SKY.includes(name)) sy = rand(85, TOP_H) / a.h;
       if (V_SKY.includes(name)) skies.push({ x: box.x, z: box.z });
@@ -1003,7 +1077,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       prev = name;
       prevH = a.h * sy;
       s += w;
-      if (name[0] === 'D') s += 0.7; // 音楽・ネオンのビル（D）は屋根やひさしが張り出すので、となりと少し離す（重なって見えないように）
+      if (OWN(name)) s += 0.7; // 音楽・ネオンのビル（D）は屋根やひさしが張り出すので、となりと少し離す（重なって見えないように）
     }
     for (const sl of f.slots) {
       const w = sl.w + (sl.grow || 0);
@@ -1013,9 +1087,9 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       sl.w = w;
       sl.sx = sx;
       const pc = paintOnStreet(zone);
-      sl.paint = sl.name[0] === 'D' ? null : pc; // 細かいネオンのビルは、色ちがいの部品そのままの色で
+      sl.paint = OWN(sl.name) ? null : pc; // 細かいネオンのビルは、色ちがいの部品そのままの色で
       put(sl.name, cx, 0, cz, yaw, sx, sl.sy, sl.sz, sl.paint);
-      raise(cx, cz, tx, tz, w, sl.d, sl.h, f.nx, f.nz);
+      raise(cx, cz, tx, tz, w, sl.d, sl.h, f.nx, f.nz, modelCells(sl.name, cx, cz, yaw, sx, sl.sy, sl.sz));
       minH = Math.min(minH, sl.h);
       buildings++;
     }
@@ -1086,9 +1160,9 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
         const sx = W / a.w;
         const sy = rand(0.92, 1.14);
         const pc = paintOnStreet(zone);
-        const paint = name[0] === 'D' ? null : pc;
+        const paint = OWN(name) ? null : pc;
         put(name, box.x, 0, box.z, yaw, sx, sy, d / a.d, paint);
-        raise(box.x, box.z, tx, tz, W, d, a.h * sy, f.nx, f.nz);
+        raise(box.x, box.z, tx, tz, W, d, a.h * sy, f.nx, f.nz, modelCells(name, box.x, box.z, yaw, sx, sy, d / a.d));
         f.slots.push({ name, s: s0, w: W, sx, sy, sz: d / a.d, d, h: a.h * sy, cx: box.x, cz: box.z, fill: true, paint });
         buildings++;
         filled++;
@@ -1118,6 +1192,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   }
   const neonLights = buildDecor(group, TOWN.FRONTAGES, mobile); // ネオン管の光（ネオンの光の地図に足す）
   neonLights.push(...crossingLights()); // 交差点の LED・店の灯り
+  neonLights.push(...rojiLights()); // 路地裏の店先・通りの灯り
 
   // 海の建築を建てる。門は柱の下だけ固くする（口の下は泳いで通れる）
   for (const m of marks) {
@@ -1141,6 +1216,13 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
     raise(p.x, p.z, Math.cos(p.yaw), -Math.sin(p.yaw), p.w * sh, p.d * sh, p.h);
     if (p.kind === 'bld') buildings++;
   }
+  // 路地裏（roji.js）：高層ビル・通りの飾り・広場の飲食店。足もとは roji.js が地図に書いた形のまま（built にも同じ高さ）
+  for (const p of ROJI.PIECES) {
+    if (!info[p.name]) continue;
+    put(p.name, p.x, 0, p.z, p.yaw, 1, 1, p.sz || 1);
+    if (p.kind !== 'lane') buildings++;
+  }
+  for (const [k, top] of ROJI.stamped) if (built[k] < top) built[k] = top;
   // 当たり判定の地図を、見た目のビルに合わせる：ビルの下のマスはそのビルの高さに。
   // ビルの無い区画のマス（元の建物だけ）は、近くのビルの高さに（見えない高い壁を残さない）
   {
@@ -1223,6 +1305,137 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
     // （上から見て地面が見えないように。高さは当たり判定と同じ）。同じ高さのマスは長方形にまとめる
     // ビルの正面のすぐ前（nearFront）は、見た目も当たり判定も地面に（見えない壁にしない）
     for (let k = 0; k < HT.length; k++) if (nearFront[k] && !built[k] && !inScene[k]) HT[k] = 0;
+    // 2026-12-18「音楽の街、こんな所（屋上のような低い箱が並ぶ所）全部、後から追加した音楽の建物たちに置き換えて」
+    //  → 音楽街の「ビルの裏のかたまり」（つながったマスのまとまり）ごとに、道に面した辺から音楽のビル（D05〜D08・D34〜D38・D01/D02 の青）を
+    //    正面を道に向けて建てる。ビルの無いマスは地面（中庭）にして、箱は出さない
+    {
+      const MUSIC_LOW = ['D34_Speaker_Livehouse_O', 'D35_Record_Bar_O', 'D37_Drum_Rehearsal_O', 'D38_Conch_Jazz_Bar_O', 'D05_Live_Hall_O', 'D06_Record_Shop_O', 'D02_Stair_Alley_M'];
+      const MUSIC_TALL = ['D36_Recording_Tower_O', 'D08_Studio_Tower_O', 'D01_Neon_Corner_M'];
+      const mr = rng(31337);
+      const isB = (k) => HT[k] && !built[k] && !inScene[k] && !nearFront[k];
+      const openK = (i, j) => i >= 0 && j >= 0 && i < GW && j < GH && !HT[j * GW + i] && !inScene[j * GW + i];
+      const seen = new Uint8Array(HT.length);
+      const topOf = new Uint8Array(HT.length);
+      const taken = new Uint8Array(HT.length); // ビルの長方形の下（もう建てた）
+      const inB = (b, x, z) => {
+        const dx = x - b.x;
+        const dz = z - b.z;
+        return Math.abs(dx * b.ux + dz * b.uz) <= b.hw && Math.abs(-dx * b.uz + dz * b.ux) <= b.hd;
+      };
+      const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]]; // 北・南・西・東
+      const YAWS = [Math.PI, 0, -Math.PI / 2, Math.PI / 2];
+      let nMusic = 0;
+      for (let k0 = 0; k0 < HT.length; k0++) {
+        if (seen[k0] || !isB(k0)) continue;
+        const cells = [];
+        seen[k0] = 1;
+        const st2 = [k0];
+        while (st2.length) {
+          const k = st2.pop();
+          cells.push(k);
+          const i = k % GW;
+          const j = (k - i) / GW;
+          for (const [di, dj] of DIRS) {
+            const ii = i + di;
+            const jj = j + dj;
+            if (ii < 0 || jj < 0 || ii >= GW || jj >= GH) continue;
+            const kk = jj * GW + ii;
+            if (!seen[kk] && isB(kk)) {
+              seen[kk] = 1;
+              st2.push(kk);
+            }
+          }
+        }
+        if (cells.length < 24) continue;
+        let cx0 = 0;
+        let cz0 = 0;
+        for (const k of cells) {
+          cx0 += (k % GW) / cells.length;
+          cz0 += Math.floor(k / GW) / cells.length;
+        }
+        cx0 += TOWN.GRID.x0;
+        cz0 += TOWN.GRID.z0;
+        if (zoneOf(TOWN.areaAt(cx0, cz0)).id !== 'ongaku') continue;
+        if (TOWN.HUB.ready && Math.hypot(cx0 - TOWN.HUB.x, cz0 - TOWN.HUB.z) < TOWN.HUB.r + 6) continue;
+        const mine = new Set(cells);
+        const edges = [];
+        for (const k of cells) {
+          const i = k % GW;
+          const j = (k - i) / GW;
+          DIRS.forEach(([di, dj], d) => { if (openK(i + di, j + dj)) edges.push([i, j, d]); });
+        }
+        for (let n = edges.length - 1; n > 0; n--) {
+          const m = Math.floor(mr() * (n + 1));
+          [edges[n], edges[m]] = [edges[m], edges[n]];
+        }
+        let placed = 0;
+        for (const [i, j, d] of edges) {
+          if (taken[j * GW + i]) continue;
+          const yaw = YAWS[d];
+          const fx = Math.sin(yaw);
+          const fz = Math.cos(yaw);
+          const alongX = d < 2;
+          let done = false;
+          for (let t = 0; t < 4 && !done; t++) {
+            const pool = mr() < 0.2 ? MUSIC_TALL : MUSIC_LOW;
+            const name = pool[Math.floor(mr() * pool.length)];
+            const a = info[name];
+            if (!a) continue;
+            for (const k of [1.04, 0.9, 0.78, 0.66]) {
+              const w = a.w * k;
+              const dd = a.d * k;
+              // 正面の線：このマスの、道に面した辺
+              const line = d === 0 ? TOWN.GRID.z0 + j : d === 1 ? TOWN.GRID.z0 + j + 1 : d === 2 ? TOWN.GRID.x0 + i : TOWN.GRID.x0 + i + 1;
+              for (const off of [0, -w / 2 + 0.5, w / 2 - 0.5]) {
+                const cx = alongX ? TOWN.GRID.x0 + i + 0.5 + off : line - fx * (dd / 2 + 0.15);
+                const cz = alongX ? line - fz * (dd / 2 + 0.15) : TOWN.GRID.z0 + j + 0.5 + off;
+                const b = boxOf(cx, cz, alongX ? 1 : 0, alongX ? 0 : 1, w, dd);
+                // ビルの下のマスは、ぜんぶこのかたまりの空いているマス
+                const R = Math.hypot(w, dd) / 2 + 1;
+                const under = [];
+                let ok = true;
+                for (let jj = Math.floor(cz - R - TOWN.GRID.z0); jj <= Math.floor(cz + R - TOWN.GRID.z0) && ok; jj++) {
+                  for (let ii = Math.floor(cx - R - TOWN.GRID.x0); ii <= Math.floor(cx + R - TOWN.GRID.x0); ii++) {
+                    if (!inB(b, TOWN.GRID.x0 + ii + 0.5, TOWN.GRID.z0 + jj + 0.5)) continue;
+                    const kk = jj * GW + ii;
+                    if (!mine.has(kk) || taken[kk]) {
+                      ok = false;
+                      break;
+                    }
+                    under.push(kk);
+                  }
+                }
+                if (!ok || under.length < 6 || hits(b, 0.15)) continue;
+                // 2026-12-18「大通りに音楽エリアの建物おかないで」：ビルも、正面の道（6m 先）も、DJ のエリアの中だけ
+                if (TOWN.areaAt(cx, cz).id !== 'dj' || TOWN.areaAt(cx + fx * (dd / 2 + 6), cz + fz * (dd / 2 + 6)).id !== 'dj') continue;
+                const sy = pool === MUSIC_TALL ? k : k * (mr() < 0.5 ? 1 : 1.12);
+                occupy(b);
+                put(name, cx, 0, cz, yaw, k, sy, k, null);
+                const top = Math.min(255, Math.ceil(a.h * sy));
+                const mc = modelCells(name, cx, cz, yaw, k, sy, k);
+                musicPlaced.push({ name, cx, cz, yaw, k, d: dd, w });
+                for (const kk of under) {
+                  taken[kk] = 1;
+                  topOf[kk] = mc ? mc.get(kk) || 0 : top;
+                }
+                placed++;
+                nMusic++;
+                buildings++;
+                done = true;
+                break;
+              }
+              if (done) break;
+            }
+          }
+        }
+        if (!placed) continue;
+        for (const k of cells) {
+          HT[k] = topOf[k] || 0;
+          if (topOf[k]) built[k] = topOf[k];
+        }
+      }
+      console.info(`[streetscape] 音楽街の裏のかたまりを、音楽のビル ${nMusic} 棟に`);
+    }
     const runs = new Map(); // "i0,i1,h" → 前の行の長方形
     const rects = backRects;
     for (let j = 0; j < GH; j++) {
@@ -1283,7 +1496,9 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       const nv = g.attributes.position.count;
       bcol.set(BACK_LOOK.colors[Math.floor(br() * BACK_LOOK.colors.length)]).offsetHSL(0, 0, (br() - 0.5) * 0.06);
       const kr = br();
-      const kind = kr < BACK_LOOK.kinds[0] ? 0 : kr < BACK_LOOK.kinds[0] + BACK_LOOK.kinds[1] ? 1 : 2;
+      let kind = kr < BACK_LOOK.kinds[0] ? 0 : kr < BACK_LOOK.kinds[0] + BACK_LOOK.kinds[1] ? 1 : 2;
+      // 2026-12-17「路地裏に住宅街と同じ（窓が格子に並ぶ）ビルはやめて」→ 路地裏の裏のかたまりは、窓の少ない裏壁だけに
+      if (TOWN.areaAt((x0 + x1) / 2, (z0 + z1) / 2)?.id === 'roji') kind = 1;
       const cols = new Float32Array(nv * 3), bk = new Float32Array(nv * 3);
       const sd = br();
       for (let v = 0; v < nv; v++) {
@@ -1377,6 +1592,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       const cz = TOWN.GRID.z0 + R.j0 + D / 2;
       if (towers.some((p) => Math.hypot(p.x - cx, p.z - cz) < 34) || crossingNear(cx, cz, 40)) continue;
       if (TOWN.HUB.ready && Math.hypot(cx - TOWN.HUB.x, cz - TOWN.HUB.z) < TOWN.HUB.r + 20) continue;
+      if (TOWN.areaAt(cx, cz)?.id === 'roji') continue; // 路地裏には高層ビルを立てない（飲食店の低い並みに）
       const zone = zoneOf(TOWN.areaAt(cx, cz)).id;
       const band = BACK_TOWER_H[zone] || BACK_TOWER_H.odori;
       const BT = BACK_TOWERS[zone] || BACK_TOWERS.odori;
@@ -1392,17 +1608,19 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       if (sxz < 0.6) continue;
       const hgt = Math.min(TOP_H, band[0] + Math.pow(btr(), 0.8) * (band[1] - band[0]));
       if (hgt < R.h + 8) continue; // 裏のかたまりより十分高いときだけ
-      const sy = Math.min(hgt / a.h, sxz * 2.6); // 細長くのばしすぎない
+      const sy = OWN(name) ? Math.min(hgt / a.h, sxz * 1.15, 1.3) : Math.min(hgt / a.h, sxz * 2.6); // 細長くのばしすぎない（形のある新しいビルは、ほぼそのままの形で）
       const yaw = (turn ? Math.PI / 2 : 0) + (btr() < 0.5 ? Math.PI : 0);
-      put(name, cx, 0, cz, yaw, sxz, sy, sxz, paintFor(zone, name));
+      put(name, cx, 0, cz, yaw, sxz, sy, sxz, OWN(name) ? null : paintFor(zone, name));
       const top = Math.min(255, Math.ceil(a.h * sy));
+      const mcT = modelCells(name, cx, cz, yaw, sxz, sy, sxz); // 足もとは模型の形で（無ければ長方形）
       const hw = (fw * sxz) / 2;
       const hd = (fd * sxz) / 2;
       for (let j = Math.floor(cz - hd - TOWN.GRID.z0); j <= Math.floor(cz + hd - TOWN.GRID.z0); j++) {
         for (let i = Math.floor(cx - hw - TOWN.GRID.x0); i <= Math.floor(cx + hw - TOWN.GRID.x0); i++) {
           if (i < R.i0 || i > R.i1 || j < R.j0 || j > R.j1) continue;
           const k = j * GW + i;
-          if (HT[k] < top) HT[k] = top;
+          const tk = mcT ? mcT.get(k) || 0 : top;
+          if (HT[k] < tk) HT[k] = tk;
         }
       }
       R.tower = true;
@@ -1453,6 +1671,60 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
         }
         const p = at(mid + (n / 2) * 1.05 + 0.4, 0.35);
         if (r() < 0.6 && freeGround(p.x, p.z, true)) put('L26_Can_Recycling_Bin', p.x, groundY(p.x, p.z), p.z, yaw, 1);
+      }
+      // 新しいビルの入口（店先の住人用）：ビルのまん中 2m の、1〜2.5m の高さの壁の面の前
+      if (OWN(sl.name) && VENUE_AREAS.has(f.area?.id) && sl.w > 4) {
+        const Wv = sl.wall ? sl.wall(mid - 1, mid + 1, 1.05, 2.5) : null;
+        const inset = Wv && Wv.cover > 0.3 ? Wv.front : sl.inset || 0; // いちばん前に出ている面（カウンター・ひさしの柱）の前
+        const p = at(mid, -inset + 0.25);
+        venues.push({ x: p.x, z: p.z, fx: f.nx, fz: f.nz, tx, tz, w: sl.w, area: f.area.id, name: sl.name });
+      }
+      // 歓楽街の新しいビルの前：枝珊瑚の植えこみ・付着礁（Yakai_Neon_Quarter の配置例のように、歩道の店先に 1〜2 つ）
+      if (KAN_NEW.has(sl.name) && r() < 0.75) {
+        const n = sl.w > 9 && r() < 0.6 ? 2 : 1;
+        // 2026-12-18「珊瑚が建物から離れてる」→ 背中を、その幅の壁のいちばん前の面（模型の測った壁）にぴったり付ける
+        for (let k = 0; k < n; k++) {
+          const name = pick(KAN_PROPS);
+          const pa = info[name];
+          const ks = rand(0.85, 1.1);
+          // 入口のある まん中 はさけて、左右のはしの、まっすぐで前に出ている壁の面をさがす
+          const hw = (pa.w * ks) / 2;
+          const side = n === 1 ? (r() < 0.5 ? 0 : 1) : k;
+          let a0 = null;
+          let face = Infinity;
+          // 通りの線から奥へ 0.1m ずつ進んで、模型の足もとの地図で、地面までとどく壁（カウンター・柱）に当たる深さ
+          const depthAt = (ac) => {
+            if (sl.cx === undefined || !SHAPE[sl.name]?.foot) return null;
+            for (let dd = -0.5; dd <= Math.min(sl.d || 6, 6); dd += 0.1) {
+              const q = at(ac, -dd);
+              if (footSolid(sl.name, sl.cx, sl.cz, yaw, sl.sx || 1, sl.sy || 1, sl.sz || 1, q.x, q.z)) return dd;
+            }
+            return null;
+          };
+          // 1 回目は、扉のネオンのわく・看板の無い所だけ。どこにも無ければ 2 回目に、壁ぎわならどこでも
+          const sides = n === 1 ? [side, 1 - side] : [side];
+          for (let pass = 0; pass < 2 && a0 === null; pass++) for (const sd of sides) for (let t = 0; t < 6; t++) {
+            if (a0 !== null && sd !== sides[0]) break;
+            const fr = sd === 0 ? 0.06 + t * 0.05 : 0.94 - t * 0.05;
+            const ac = sl.s + sl.w * fr;
+            if (ac - hw < sl.s + 0.2 || ac + hw > sl.s + sl.w - 0.2) continue;
+            const ds0 = DOOR_SPAN[sl.name];
+            if (ds0 && (ac + hw - sl.s) / sl.w > ds0[0] && (ac - hw - sl.s) / sl.w < ds0[1]) continue;
+            if (pass === 0 && sl.busy?.(ac - hw, ac + hw, 0.3, 2.2)) continue;
+            const ds = [-1, -0.5, 0, 0.5, 1].map((u) => depthAt(ac + u * hw * 0.85));
+            if (ds.some((v) => v === null)) continue; // 背中のどこかに壁が無い（入口・ひらいた店先・柱のすき間）
+            if (Math.max(...ds) - Math.min(...ds) > (pass ? 0.6 : 0.3)) continue; // でこぼこ（柱だけ・奥の壁）。2 回目は丸い壁も
+            const fr0 = Math.min(...ds);
+            if (fr0 < face - 0.05) {
+              face = fr0; // 通りの線から、いちばん出ている壁の面まで
+              a0 = ac;
+            }
+          }
+          if (a0 === null) continue;
+          const p = at(a0, -face + (pa.d * ks) / 2 + 0.08);
+          if (sceneCovers(p.x, p.z) || embedAt(p.x, p.z, 0.5) || !crossingFree(p.x, p.z) || !rojiFree(p.x, p.z)) continue;
+          put(name, p.x, groundY(p.x, p.z), p.z, yaw, ks);
+        }
       }
       // 食べ物の店の前：屋台（丸いすつき）・ちょうちん・ガスボンベ・メニュー
       if (FOOD_SHOPS.has(sl.name)) {
@@ -1542,6 +1814,121 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
         }
       }
     }
+  }
+
+  // ---------- 路地裏の小物（Yakai_Alley_Props → models/assets/alley.glb、2026-12-16） ----------
+  //  壁・頭上：二連の室外機・曲がり排気ダクト・電気メーター・排水管・格子付き壁灯・消火器ボックス・たるんだケーブル束
+  //           → 本当の壁の面（sl.wall）に、模型の看板やひさし（sl.busy）をよけて貼る
+  //  店先・足もと：空き瓶ケース・ゴミ袋と段ボール・台車・置き看板（店先）、側溝（壁ぎわ）とマンホール（道のまん中）
+  {
+    const ALLEY_AREAS = new Set(['roji', 'snack']);
+    const ra = rng(51216); // 路地の小物だけの乱数（ほかの並びを変えない）
+    const rr = (a, b) => a + ra() * (b - a);
+    const sc2 = mobile ? 0.7 : 1;
+    // 壁の物：[名前, 置く確率（1軒ごと）, 下の高さの範囲, 幅]
+    const WALL = [
+      ['AL01_Twin_AC', 0.3, [1.6, 2.6], 1.55],
+      ['AL02_Bent_Duct', 0.18, [2.6, 3.6], 1.9],
+      ['AL03_Meter_Panel', 0.28, [0.9, 1.2], 1.4],
+      ['AL04_Drain_Pipes', 0.22, [0, 0], 1.6],
+      ['AL05_Cage_Lamp', 0.32, [2.3, 2.8], 0.65],
+      ['AL06_Extinguisher_Box', 0.14, [0.15, 0.3], 1.05],
+      ['AL07_Cable_Bundle', 0.3, [2.4, 3.4], 1.55],
+    ];
+    const GROUND = [
+      ['AL08_Bottle_Crates', 0.3, 0.45, 0.5],
+      ['AL09_Bags_Cardboard', 0.3, 0.62, 0.8],
+      ['AL10_Hand_Truck', 0.12, 0.45, 0.4],
+      ['AL11_Lamp_Sign', 0.22, 0.85, 0],
+    ];
+    // 足もとの重なり防止：ここまでに置いた小物（ゴミ袋・自販機…）と、ここで置く物の場所（2m のマス）
+    const GC = 2;
+    const taken = new Map();
+    const addTaken = (x, z, rad) => {
+      const k = Math.floor(x / GC) + ',' + Math.floor(z / GC);
+      if (!taken.has(k)) taken.set(k, []);
+      taken.get(k).push([x, z, rad]);
+    };
+    const isTaken = (x, z, rad) => {
+      for (let i = Math.floor((x - 2) / GC); i <= Math.floor((x + 2) / GC); i++)
+        for (let j = Math.floor((z - 2) / GC); j <= Math.floor((z + 2) / GC); j++)
+          for (const [px, pz, pr] of taken.get(i + ',' + j) || []) if (Math.hypot(px - x, pz - z) < pr + rad) return true;
+      return false;
+    };
+    for (const [name, list] of placements) {
+      if (/^[BNVODC]\d|^Y[SK]|^T0[1-4]/.test(name)) continue; // ビル・海の建築・道路は数えない
+      const a = info[name.split('#')[0]];
+      if (!a || a.h > 4) continue;
+      const rad = Math.min(1.2, Math.max(a.w, a.d) / 2);
+      for (const mm of list) if (mm.elements[13] < 3.5) addTaken(mm.elements[12], mm.elements[14], rad);
+    }
+    const radOf = (name) => Math.max(info[name]?.w || 1, info[name]?.d || 1) / 2;
+    let nWall = 0, nGround = 0;
+    for (const f of TOWN.FRONTAGES) {
+      if (!f.slots || !f.slots.length || !ALLEY_AREAS.has(f.area?.id)) continue;
+      const tx = -f.nz;
+      const tz = f.nx;
+      const yaw = Math.atan2(f.nx, f.nz);
+      const at = (along, out) => ({ x: f.x + tx * along + f.nx * out, z: f.z + tz * along + f.nz * out });
+      const narrow = f.across > 0 && f.across < 7; // 細い路地：両側の壁から出る物で頭上がにぎやかに
+      for (const sl of f.slots) {
+        if (sl.w < 1.8) continue;
+        const used = []; // この壁に貼った物の [a0, a1, y0, y1]（重ねない）
+        const clash = (a0, a1, y0, y1) => used.some(([b0, b1, z0, z1]) => a0 < b1 + 0.15 && b0 < a1 + 0.15 && y0 < z1 + 0.1 && z0 < y1 + 0.1);
+        for (const [name, p0, [ylo, yhi], W] of WALL) {
+          const pr = (narrow && /AC|Duct|Cable|Lamp/.test(name) ? p0 * 1.3 : p0) * sc2;
+          if (ra() >= pr || sl.w < W + 0.4) continue;
+          const H = info[name]?.h || 1;
+          const top = (sl.roofH || sl.h) - 0.4;
+          const hiY = /AC|Duct|Cable|Lamp/.test(name) ? Math.max(yhi, Math.min(top - H, 7)) : yhi; // 頭上の物は上の階の空いた壁にも
+          for (let tries = 0; tries < 10; tries++) {
+            const y = Math.min(tries < 4 ? rr(ylo, yhi) : rr(ylo, hiY), top - H);
+            if (y < ylo - 0.4) break; // 背の低いビル：入らない
+            const a = sl.s + rr(W / 2 + 0.2, sl.w - W / 2 - 0.2);
+            const a0 = a - W / 2, a1 = a + W / 2;
+            if (clash(a0, a1, y, y + H)) continue;
+            if (sl.busy && sl.busy(a0, a1, Math.max(1, y), y + H)) continue; // 模型の看板・ひさしの所はよける
+            const Wf = sl.wall ? sl.wall(a0, a1, Math.max(1.05, y), Math.max(1.3, y + H)) : null;
+            if (Wf && (Wf.cover < 0.8 || Wf.spread > 0.3)) continue; // まっすぐな壁が無い（空中・でこぼこ）
+            const p = at(a, -(Wf ? Wf.inset : sl.inset || 0) + 0.01);
+            if (y < 0.5) {
+              const q0 = at(a, -(Wf ? Wf.inset : sl.inset || 0) + 0.3);
+              if (!freeGround(at(a, 0.4).x, at(a, 0.4).z, true) || isTaken(q0.x, q0.z, W / 2 * 0.8)) continue; // 足もとの物：前が歩けない所・ほかの小物の所はやめる
+              addTaken(q0.x, q0.z, W / 2 * 0.8);
+            }
+            put(name, p.x, groundY(p.x, p.z) + y, p.z, yaw, 1);
+            used.push([a0, a1, y, y + H]);
+            nWall++;
+            break;
+          }
+        }
+        // 店先・足もと
+        for (const [name, p0, out, spin] of GROUND) {
+          if (ra() >= p0 * sc2) continue;
+          const a = sl.s + rr(0.7, Math.max(0.8, sl.w - 0.7));
+          const o2 = out - (sl.inset || 0) * 0.5;
+          if (used.some(([b0, b1, y0]) => y0 < 0.5 && a > b0 - 0.6 && a < b1 + 0.6)) continue; // 排水管・消火器の前はあける
+          const p = at(a, o2);
+          const rad = radOf(name) * 0.85;
+          if (!freeGround(p.x, p.z, true) || isTaken(p.x, p.z, rad)) continue;
+          put(name, p.x, groundY(p.x, p.z), p.z, yaw + rr(-spin, spin), rr(0.95, 1.05));
+          addTaken(p.x, p.z, rad);
+          nGround++;
+        }
+        // 側溝：壁ぎわの地面に、通りにそって（長い方を通りの向きに）
+        if (ra() < 0.35 * sc2) {
+          const a = sl.s + rr(1, Math.max(1.1, sl.w - 1));
+          const p = at(a, 0.3);
+          if (freeGround(p.x, p.z, true) && !isTaken(p.x, p.z, 0.6)) { put('AL12_Gutter', p.x, groundY(p.x, p.z) + 0.005, p.z, yaw + Math.PI / 2, 1); addTaken(p.x, p.z, 0.7); nGround++; }
+        }
+      }
+      // 丸いマンホール：道のまん中に、通り1本に0〜1枚
+      if (f.across >= 2.4 && ra() < 0.35 && f.len > 6) {
+        const p = at(rr(-f.len / 3, f.len / 3), Math.min(f.across / 2, 3.5));
+        if (freeGround(p.x, p.z) && !isTaken(p.x, p.z, 0.4)) { put('AL13_Manhole', p.x, groundY(p.x, p.z) + 0.005, p.z, ra() * Math.PI * 2, 1); addTaken(p.x, p.z, 0.4); nGround++; }
+      }
+    }
+    console.info(`[streetscape] 路地裏の小物：壁 ${nWall}・足もと ${nGround}`);
   }
 
   // ---------- 電柱と電線：歩道のふちに、通りにそって一定の間かくで1列に。となりの電柱どうしを電線でつなぐ ----------
@@ -2079,7 +2466,8 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   console.info(`[streetscape] 砂地 ${nSand}、岩 ${nRock}、サンゴ ${nCoral}、路面の細部 ${nDetail}`);
 
   // ---------- 大きなゲート：一番街の入口（ENTRANCE）。路地の入口のゲート（T18）は看板がいらないので置かない ----------
-  {
+  // 2026-12-18 ユーザー「入り口の看板取って（夜海不夜城って書いてあるやつ）」→ 一番街の入口のゲート（T17）も置かない
+  if (false) {
     const { x, z } = TOWN.ENTRANCE;
     let wl = 1;
     while (wl < 20 && !TOWN.heightAt(x - wl, z)) wl += 0.5;
@@ -2099,7 +2487,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
   const FAR_BUILD = mobile ? 150 : 190; // 霧（0.011）でほぼ見えなくなる距離
   const FAR_PROP = mobile ? 60 : 85;
   const C_BUILD = /^C(0[2379]|13)/; // 交差点の建物（C01 全面LEDは目印なので遠くからも）
-  const farOf = (name) => (name[0] === 'V' || name[0] === 'O' || name.startsWith('C01') ? Infinity : name[0] === 'B' || name[0] === 'N' || name[0] === 'D' || C_BUILD.test(name) ? FAR_BUILD : FAR_PROP);
+  const farOf = (name) => (name[0] === 'V' || name[0] === 'O' || name.startsWith('C01') ? Infinity : name[0] === 'B' || name[0] === 'N' || name[0] === 'D' || name[0] === 'R' || C_BUILD.test(name) ? FAR_BUILD : FAR_PROP);
   const culled = []; // { far, pos: Float32Array(x,y,z…), mats: Float32Array(16×n), meshes: InstancedMesh[] }
   for (const [name, list] of placements) {
     const base = name.split('#')[0];
@@ -2142,7 +2530,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
       const geo = mesh.geometry.clone();
       geo.applyMatrix4(new THREE.Matrix4().copy(node.matrixWorld).invert().multiply(mesh.matrixWorld));
       const isSea = base[0] === 'S' || base[0] === 'P' && base.startsWith('P26') || /^Y[SKC]/.test(base);
-      const flags = { sway, bio, caustic: 'BNVOD'.includes(base[0]) || /^Y[KS]0/.test(base) || C_BUILD.test(base), neon: isSea, paint: 'BNV'.includes(base[0]) && !name.endsWith('#w') };
+      const flags = { sway, bio, caustic: 'BNVODR'.includes(base[0]) || /^Y[KS]0/.test(base) || C_BUILD.test(base), neon: isSea, paint: 'BNV'.includes(base[0]) && !name.endsWith('#w') };
       let mats;
       const ms = Array.isArray(mesh.material) ? mesh.material : null;
       if (ms && geo.groups.length && ms.every((m) => !m.map && !m.emissiveMap && !(m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.01) && !m.transparent)) {
@@ -2161,7 +2549,7 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
         geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
         geo.clearGroups();
         mats = vertexColorMat(selfLight(name), glowOf(name), flags);
-      } else if (base[0] === 'D' && geo.attributes.color_1) {
+      } else if ((base[0] === 'D' || base[0] === 'R') && geo.attributes.color_1) {
         // 細かいネオンのビル：色は頂点に焼いてある（書き出しで 2 つめの色の層 COLOR_1 に入る。1 つめは白だけ）。
         // 本体（_body）はうっすら、光る所（_glow）はしっかり光らせる
         const src = geo.attributes.color_1; // RGBA（0〜65535）→ 頂点の色の材質は RGB の 3 つで読む
@@ -2238,6 +2626,25 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
     const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(qq);
     return { x: pos.x, z: pos.z, ux: ax.x, uz: ax.z, hw: (info[CLUB].w * sc.x) / 2 - 0.12, hd: (info[CLUB].d * sc.z) / 2 - 0.12 };
   });
+  // 中に入れるビル（正面が開いた1階）：ビルの中の座標で、開けるところ・天井・屋根（模型を測った値。2026-12-16「入れるようにして」）
+  //  D05 ライブハウス：側壁 x=±5.0・奥の壁 z=-4.2・床 0.13・ステージ台 0.68・1階の天井 3.55（ひさしの上 3.91）・上の階の壁 z≈3.4・屋根 12.6
+  const ROOM_KITS = { D05_Live_Hall_O: { hw: 4.3, back: -3.5, front: 4.4, face: 3.4, ceil: 3.55, canopy: 3.91, top: 12.6 } };
+  const rooms = [];
+  for (const [name, K] of Object.entries(ROOM_KITS)) {
+    for (const mm of placements.get(name) || []) {
+      const pos = new THREE.Vector3();
+      const qq = new THREE.Quaternion();
+      const sc = new THREE.Vector3();
+      mm.decompose(pos, qq, sc);
+      const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(qq);
+      const ux = ax.x / Math.hypot(ax.x, ax.z);
+      const uz = ax.z / Math.hypot(ax.x, ax.z);
+      const sx = Math.abs(sc.x);
+      const sz = Math.abs(sc.z);
+      const sy = Math.abs(sc.y);
+      rooms.push({ x: pos.x, z: pos.z, ux, uz, x0: -K.hw * sx, x1: K.hw * sx, z0: K.back * sz, z1: K.front * sz + 1.2, face: K.face * sz, front: K.front * sz, ceil: pos.y + K.ceil * sy, canopy: pos.y + K.canopy * sy, top: pos.y + K.top * sy });
+    }
+  }
   // くぼみの内側（壁と底）：地面の穴から下の何もない所が見えないように。内側の面だけを描く（上は開けておく）
   if (pits.length) {
     const PIT_D = 2.3;
@@ -2266,7 +2673,20 @@ export async function buildStreetscape(scene, { mobile = false } = {}) {
     liner.name = 'club-pits';
     group.add(liner);
   }
-  return { group, buildings, placements, gltf, info, marks, update, tick, reefSpots, neonLights, pits, shape: SHAPE, debug: { occ, boxOf, overlaps, availOf, owner, ownDepth, cellAt } }; // placements・gltf はステッカー（stickers.js）が使う
+  // 音楽街の裏のかたまりのビル・路地裏の飲食店とスナックの路地のビルの入口も
+  const venueOf = (name, cx, cz, yaw, sx, sz, area) => {
+    const a = info[name];
+    const M = SHAPE[name];
+    if (!a) return;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const Wv = M ? wallIn(M, -1 / sx, 1 / sx, 1.05, 2.5) : null;
+    const face = M ? (M.front.maxZ - (Wv && Wv.cover > 0.3 ? Wv.front : M.inset)) * sz : (a.d * sz) / 2;
+    venues.push({ x: cx + fx * (face + 0.25), z: cz + fz * (face + 0.25), fx, fz, tx: Math.cos(yaw), tz: -Math.sin(yaw), w: a.w * sx, area, name });
+  };
+  for (const m of musicPlaced) venueOf(m.name, m.cx, m.cz, m.yaw, m.k, m.k, 'dj');
+  for (const p of ROJI.PIECES) if (p.kind === 'bld' && info[p.name]) venueOf(p.name, p.x, p.z, p.yaw, 1, p.sz || 1, p.snack ? 'snack' : 'roji');
+  console.info(`[streetscape] 新しいビルの入口 ${venues.length}`);
+  return { group, buildings, placements, gltf, info, marks, update, tick, reefSpots, neonLights, pits, rooms, venues, shape: SHAPE, debug: { occ, boxOf, overlaps, availOf, owner, ownDepth, cellAt } }; // placements・gltf はステッカー（stickers.js）が使う
 }
 
 // =============================================================
@@ -2379,9 +2799,35 @@ function measureModel(node) {
   const fy1 = Math.min(box.max.y, 120); // 壁の高さ全部（上の階の看板・ネオンも壁に合わせる）
   const fnx = Math.max(1, Math.ceil((box.max.x - box.min.x) / FC)), fny = Math.max(1, Math.ceil((fy1 - 1) / FC));
   const front = new Float32Array(fnx * fny).fill(-Infinity);
+  // 足もとの地図（当たり判定用。2026-12-18「ビルの間が通れない」）：屋上の地図と同じマスごとに、そこを通る面のいちばん低い所 lo・高い所 hi。
+  //  壁（たての面）も、ふちの線でマスを拾う。lo が低い（地面までとどく）マスだけを、あとで「固いマス」にする
+  //  （アーチの口・ひさし・張り出した看板の下は通れる）
+  const footLo = new Float32Array(rnx * rnz).fill(Infinity);
+  const footHi = new Float32Array(rnx * rnz).fill(-Infinity);
+  const footMark = (px, pz, ylo, yhi) => {
+    const i = Math.floor((px - rx0) / RC), j = Math.floor((pz - rz0) / RC);
+    if (i < 0 || j < 0 || i >= rnx || j >= rnz) return;
+    const k = j * rnx + i;
+    if (ylo < footLo[k]) footLo[k] = ylo;
+    if (yhi > footHi[k]) footHi[k] = yhi;
+  };
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nn = new THREE.Vector3();
   for (let t = 0; t < tris.length; t += 9) {
     const [x0, y0, z0, x1, y1, z1, x2, y2, z2] = tris.slice(t, t + 9);
+    if (Math.max(y0, y1, y2) >= 0.6) { // 地面の床板・段は見ない
+      const ylo = Math.min(y0, y1, y2), yhi = Math.max(y0, y1, y2);
+      for (const [ax, az, bx, bz] of [[x0, z0, x1, z1], [x1, z1, x2, z2], [x2, z2, x0, z0]]) {
+        const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (RC * 0.4)) + 1;
+        for (let s = 0; s <= n; s++) footMark(ax + ((bx - ax) * s) / n, az + ((bz - az) * s) / n, ylo, yhi);
+      }
+      const i0 = Math.max(0, Math.floor((Math.min(x0, x1, x2) - rx0) / RC)), i1 = Math.min(rnx - 1, Math.floor((Math.max(x0, x1, x2) - rx0) / RC));
+      const j0 = Math.max(0, Math.floor((Math.min(z0, z1, z2) - rz0) / RC)), j1 = Math.min(rnz - 1, Math.floor((Math.max(z0, z1, z2) - rz0) / RC));
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+          const px = rx0 + (i + 0.5) * RC, pz = rz0 + (j + 0.5) * RC;
+          if (inTri(px, pz, x0, z0, x1, z1, x2, z2)) footMark(px, pz, ylo, yhi);
+        }
+    }
     e1.set(x1 - x0, y1 - y0, z1 - z0);
     e2.set(x2 - x0, y2 - y0, z2 - z0);
     nn.crossVectors(e1, e2);
@@ -2415,6 +2861,35 @@ function measureModel(node) {
         }
     }
   }
+  // 足もとの地図：地面までとどく壁にかこまれた内側（外とつながっていない所 = 建物の中の部屋）は、固いマスにする
+  //  （屋根の上から中へ沈まないように。アーチの口・ひさしの下のように外とつながっている所は通れる）
+  {
+    const wallC = (k) => footLo[k] < 2.6;
+    const out = new Uint8Array(rnx * rnz);
+    const st = [];
+    for (let j = 0; j < rnz; j++)
+      for (let i = 0; i < rnx; i++) {
+        if (i && j && i < rnx - 1 && j < rnz - 1) continue;
+        const k = j * rnx + i;
+        if (!wallC(k)) {
+          out[k] = 1;
+          st.push(k);
+        }
+      }
+    while (st.length) {
+      const k = st.pop();
+      const i = k % rnx, j = (k - i) / rnx;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ii = i + a, jj = j + b;
+        if (ii < 0 || jj < 0 || ii >= rnx || jj >= rnz) continue;
+        const kk = jj * rnx + ii;
+        if (out[kk] || wallC(kk)) continue;
+        out[kk] = 1;
+        st.push(kk);
+      }
+    }
+    for (let k = 0; k < out.length; k++) if (!out[k] && footHi[k] > -Infinity && !wallC(k)) footLo[k] = 0;
+  }
   // 引っこみ：正面のまん中 7 割の幅の、壁のある所の z のまん中の値
   const zs = [];
   for (let j = 0; j < fny; j++)
@@ -2433,6 +2908,7 @@ function measureModel(node) {
   return {
     inset: Math.max(0, box.max.z - wallZ),
     roof: { x0: rx0, z0: rz0, nx: rnx, nz: rnz, cell: RC, data: roof },
+    foot: { x0: rx0, z0: rz0, nx: rnx, nz: rnz, cell: RC, lo: footLo, hi: footHi, R: Math.hypot(Math.max(-box.min.x, box.max.x), Math.max(-box.min.z, box.max.z)) },
     roofH,
     top: box.max.y,
     busy: { x0: box.min.x, cx: (box.min.x + box.max.x) / 2, nx: fnx, ny: fny, cell: FC, data: busy },
@@ -2538,7 +3014,7 @@ function buildDecor(group, fronts, mobile) {
     const yaw = Math.atan2(f.nx, f.nz); // ローカルの +z が通りの向き
     for (const sl of f.slots) {
       if (!sl.h || sl.h < 3) continue;
-      if (sl.name[0] === 'D') continue; // 細かいネオンのビルは、自分の電飾があるので飾りを足さない
+      if (OWN(sl.name)) continue; // 細かいネオンのビルは、自分の電飾があるので飾りを足さない
       const w = sl.w;
       const d = sl.d;
       const M = SHAPE[sl.name];

@@ -8,10 +8,14 @@
 // =============================================================
 
 const NS = 'http://www.w3.org/2000/svg';
-const W = 1200;
-const H = 560;
-const OX = 300; // コントローラーの絵を置く位置（絵の中の座標 + これ）
-const OY = 70;
+// 2026-12-17 ユーザーのデザイン（卒制ゲームコントローラー説明パネル.pdf）に合わせた：
+//   青緑の面・まん中に紺のコントローラー・左右に「紺の印｜黒い札」・同じ所を指す札は かっこ でまとめて1本の線
+const W = 1308;
+const H = 704;
+const OX = 354; // コントローラーの絵を置く位置（絵の中の座標 + これ）
+const OY = 122;
+const CW = 315; // 札の幅・高さ
+const CH = 54;
 
 // コントローラーの絵の中の、ボタンの位置（600×380 の絵の中）
 const AT = {
@@ -46,18 +50,18 @@ const MODES = {
     name: '泳ぐとき',
     map: {
       lzl: ['下へ泳ぐ', 'DOWN'],
-      minus: ['さっきのエサを投げる', 'FEED AGAIN'],
+      minus: ['餌をあげる', 'FEED AGAIN'],
       lstick: ['泳ぐ', 'SWIM'],
       ls: ['操作説明', 'PRESS · GUIDE'],
       up: ['ミッション', 'MISSION'],
       left: ['エリア', 'AREA'],
       right: ['マップ', 'MAP'],
-      down: ['広場へもどる', 'RETURN'],
+      down: ['広場へ戻る', 'RETURN'],
       rzr: ['上へ泳ぐ', 'UP'],
       plus: ['マップ', 'MAP'],
       x: ['エサを選ぶ', 'FEED'],
       y: ['図鑑', 'LOG'],
-      a: ['観察する・入る', 'OBSERVE / ENTER'],
+      a: ['観察する', 'OBSERVE / ENTER'],
       b: ['やめる', 'CANCEL'],
       rstick: ['見回す', 'LOOK'],
       rs: ['ミッションへ案内', 'PRESS · ROUTE'],
@@ -219,6 +223,10 @@ function badge(g, kind, x, y) {
   return b;
 }
 
+// 同じ所を指す札は、ひとまとめにして線を1本にする（デザインの かっこ）
+const GROUP = { lstick: 'lstick', ls: 'lstick', dpad: 'dpad', up: 'dpad', left: 'dpad', right: 'dpad', down: 'dpad', x: 'abxy', y: 'abxy', a: 'abxy', b: 'abxy', rstick: 'rstick', rs: 'rstick' };
+const GROUP_AT = { lstick: 'lstick', dpad: 'dpad', abxy: 'b', rstick: 'rstick' }; // まとめた線の行き先
+
 export function padSvg(mode) { // 操作説明の絵だけを書き出すとき（PDF など）にも使う
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'guide-svg', role: 'img', 'aria-label': `コントローラーの操作（${MODES[mode].name}）` });
   const lines = el('g', { class: 'gl' }, svg);
@@ -226,42 +234,69 @@ export function padSvg(mode) { // 操作説明の絵だけを書き出すとき�
   drawPad(pad);
   const labels = el('g', {}, svg);
   const map = MODES[mode].map;
-  const ROW = 54;
+  const GAP_IN = 18; // まとまりの中の札のすきま
+  const hot = (to) => {
+    svg.querySelectorAll('[data-part],[data-for]').forEach((n) => n.classList.toggle('hot', to.some((t) => (n.dataset.part || n.dataset.for || '').split(' ').includes(t))));
+  };
   for (const side of ['L', 'R']) {
+    const L = side === 'L';
     // 指すボタンの高さの順に並べる（線が交わらないように）
     const list = Object.keys(map)
       .filter((k) => PARTS[k].side === side)
       .sort((p, q) => AT[PARTS[p].to[0]][1] - AT[PARTS[q].to[0]][1] || AT[PARTS[p].to[0]][0] - AT[PARTS[q].to[0]][0]);
-    const y0 = H / 2 - ((list.length - 1) * ROW) / 2 + 6;
-    list.forEach((k, i) => {
-      const P = PARTS[k];
-      const [ja, en] = map[k];
-      const y = y0 + i * ROW;
-      const L = side === 'L';
-      const x0 = L ? 24 : W - 24 - 290;
-      const g = el('g', { class: 'gcard', 'data-for': P.to.join(' ') }, labels);
-      el('rect', { x: x0, y: y - 22, width: 290, height: 44, rx: 4, class: 'gcard-bg' }, g);
-      el('path', { d: L ? `M${x0} ${y - 22}v44` : `M${x0 + 290} ${y - 22}v44`, class: 'gcard-edge' }, g);
-      badge(g, P.badge, L ? x0 + 38 : x0 + 290 - 38, y);
-      const tx = L ? x0 + 72 : x0 + 290 - 72;
-      const t = el('text', { x: tx, y: y + 1, class: 'gcard-ja', 'text-anchor': L ? 'start' : 'end' }, g);
-      t.textContent = ja;
-      const s = el('text', { x: tx, y: y + 16, class: 'gcard-en', 'text-anchor': L ? 'start' : 'end' }, g);
-      s.textContent = en;
-      // 線：札のはし → 少し横へ → ボタン
-      const ex = L ? x0 + 290 : x0;
-      for (const to of P.to) {
-        const [px, py] = AT[to];
-        const ax = px + OX;
-        const ay = py + OY;
-        const sx = L ? ex + 18 : ex - 18;
-        el('polyline', { points: `${ex},${y} ${sx},${y} ${ax},${ay}`, class: 'gline', 'data-for': to }, lines);
-        el('circle', { cx: ax, cy: ay, r: 3.5, class: 'gdot', 'data-for': to }, lines);
+    const groups = [];
+    for (const k of list) {
+      const gk = GROUP[k] || k;
+      const last = groups[groups.length - 1];
+      if (last && last.key === gk) last.items.push(k);
+      else groups.push({ key: gk, items: [k] });
+    }
+    const n = list.length;
+    const inner = list.length - groups.length;
+    const gapOut = groups.length > 1 ? Math.min(60, (H - 74 - n * CH - inner * GAP_IN) / (groups.length - 1)) : 0;
+    let y = (H - (n * CH + inner * GAP_IN + (groups.length - 1) * gapOut)) / 2 + CH / 2;
+    const x0 = L ? 40 : W - 40 - CW;
+    const end = L ? x0 + CW : x0; // 線が出る側のはし
+    const dir = L ? 1 : -1;
+    for (const G of groups) {
+      const ys = [];
+      for (const k of G.items) {
+        const P = PARTS[k];
+        const [ja, en] = map[k];
+        const g = el('g', { class: 'gcard', 'data-for': P.to.join(' ') }, labels);
+        // 左：紺（印）｜右：黒（文字）、さかいは斜め。右のはしは丸く（デザインどおり左右の列とも同じ向き）
+        const r = CH / 2;
+        el('path', { d: `M${x0} ${y - r} H${x0 + CW - r} A${r} ${r} 0 0 1 ${x0 + CW - r} ${y + r} H${x0} Z`, class: 'gcard-bg' }, g);
+        el('path', { d: `M${x0} ${y - r} H${x0 + 160} L${x0 + 105} ${y + r} H${x0} Z`, class: 'gcard-key' }, g);
+        badge(g, P.badge, x0 + 58, y);
+        const t = el('text', { x: x0 + 105 + (CW - 105) / 2 + 10, y: y + 6, class: 'gcard-ja', 'text-anchor': 'middle' }, g);
+        t.textContent = ja;
+        const ti = el('title', {}, g);
+        ti.textContent = `${ja}（${en}）`;
+        g.addEventListener('pointerenter', () => hot(P.to));
+        g.addEventListener('pointerleave', () => svg.querySelectorAll('.hot').forEach((x) => x.classList.remove('hot')));
+        ys.push(y);
+        y += CH + GAP_IN;
       }
-      // 札にさわると、そのボタンを光らせる
-      g.addEventListener('pointerenter', () => svg.querySelectorAll(`[data-part],[data-for]`).forEach((n) => n.classList.toggle('hot', P.to.some((to) => (n.dataset.part || n.dataset.for || '').split(' ').includes(to)))));
-      g.addEventListener('pointerleave', () => svg.querySelectorAll('.hot').forEach((n) => n.classList.remove('hot')));
-    });
+      y += gapOut - GAP_IN;
+      // 線：札のはし →（まとめるときは かっこ）→ 少し横へ → ボタン
+      const forAll = G.items.flatMap((k) => PARTS[k].to);
+      const tos = G.items.length > 1 ? [GROUP_AT[G.key] || PARTS[G.items[0]].to[0]] : PARTS[G.items[0]].to.slice(0, 1);
+      let sx = end;
+      let sy = ys[0];
+      if (G.items.length > 1) {
+        const bx = end + dir * 25;
+        for (const yy of ys) el('polyline', { points: `${end},${yy} ${bx},${yy}`, class: 'gline', 'data-for': forAll.join(' ') }, lines);
+        el('polyline', { points: `${bx},${ys[0]} ${bx},${ys[ys.length - 1]}`, class: 'gline', 'data-for': forAll.join(' ') }, lines);
+        sx = bx;
+        sy = (ys[0] + ys[ys.length - 1]) / 2;
+      }
+      const kx = end + dir * 95;
+      for (const to of tos) {
+        const [px, py] = AT[to];
+        el('polyline', { points: `${sx},${sy} ${kx},${sy} ${px + OX},${py + OY}`, class: 'gline', 'data-for': forAll.join(' ') }, lines);
+      }
+    }
   }
   return svg;
 }
@@ -310,13 +345,18 @@ export class ControlsGuide {
     m.setAttribute('aria-label', '操作説明');
     m.innerHTML = `<div class="modal-box guide-box">
       <div class="guide-head">
-        <div><p class="guide-pre">HOW TO PLAY</p><h2>操作説明</h2></div>
-        <div class="guide-modes" role="tablist" aria-label="場面"></div>
+        <h2><img src="assets/logo.svg" alt="夜海不夜城"><span>ー操作方法ー</span></h2>
+        <div class="guide-tabs" role="tablist" aria-label="操作するもの"></div>
         <button type="button" class="btn btn-icon close guide-close" data-close aria-label="閉じる">×</button>
       </div>
-      <div class="guide-stage"></div>
-      <div class="guide-tabs" role="tablist" aria-label="操作するもの"></div>
-      <p class="guide-foot"><span class="gp-only">B</span><span class="kb-only">Esc</span> で閉じる</p>
+      <div class="guide-body">
+        <div class="guide-modes" role="tablist" aria-label="場面"></div>
+        <div class="guide-stage"></div>
+      </div>
+      <div class="guide-bottom">
+        <p class="guide-tag">夜の街を自由に泳いで、生き物を見つけよう</p>
+        <p class="guide-foot"><span class="gp-only">B</span><span class="kb-only">Esc</span> で閉じる</p>
+      </div>
     </div>`;
     document.body.append(m);
     this.root = m;

@@ -16,10 +16,10 @@ export const FACILITIES = [];
 // ---------- 入れるお店のジャンル（地図・入口のリング・音・案内の色） ----------
 // エリア（areas.js）を、遊ぶ人に分かりやすい5つのまとまりに分ける
 export const GENRES = {
-  kanraku: { id: 'kanraku', name: '歓楽街', en: 'ENTERTAINMENT', color: '#ff5fa2', sound: 'lounge', blurb: 'キャバクラ・ホストクラブ・公園' },
+  kanraku: { id: 'kanraku', name: '歓楽街', en: 'ENTERTAINMENT', color: '#ff5fa2', sound: 'lounge', blurb: 'キャバクラ・ホストクラブ・コンカフェ・公園' },
   ongaku: { id: 'ongaku', name: '音楽街', en: 'MUSIC', color: '#6f8cff', sound: 'club', blurb: 'クラブ・カラオケ・ライブハウス・DJステージ' },
   roji: { id: 'roji', name: '路地裏', en: 'BACK ALLEY', color: '#ffb35a', sound: 'jazz', blurb: '飲み屋の路地・バー・スナック' },
-  life: { id: 'life', name: '生活エリア', en: 'DAILY LIFE', color: '#7ff0b0', sound: 'chime', blurb: 'コンビニ・コンカフェ・住宅街の公園・部屋' },
+  life: { id: 'life', name: '生活エリア', en: 'DAILY LIFE', color: '#7ff0b0', sound: 'chime', blurb: 'コンビニ・住宅街の公園・部屋' },
   odori: { id: 'odori', name: '大通り', en: 'MAIN AVENUE', color: '#ffe07a', sound: 'traffic', blurb: 'タクシー乗り場・高速道路' },
 };
 export const GENRE_LIST = ['kanraku', 'ongaku', 'roji', 'life', 'odori'].map((k) => GENRES[k]);
@@ -30,6 +30,12 @@ export const genreOfArea = (areaId) => GENRES[GENRE_OF_AREA[areaId]] || GENRES.o
 // upright：建物の入口（立てたリング）/ そうでなければ、ひらけた場所の入口（地面に置いたリング）
 function entryOf(E, S) {
   const r = E.region;
+  // 入口の場所を決めてあるシーン（崖沿いの夜市：掘った水路の外の岸）：シーンの中の座標 x, z と、外へ向く向き nx, nz
+  if (E.entry) {
+    const p = S.view.world(E.entry.x, E.entry.z);
+    const q = S.view.world(E.entry.x + E.entry.nx, E.entry.z + E.entry.nz);
+    return { x: p.x, z: p.z, nx: q.x - p.x, nz: q.z - p.z, upright: false, size: E.entry.size || 2.6 };
+  }
   const lz = Math.min(r[3] + 0.4, E.view.z - 0.5);
   const lx = E.view.x;
   const p = S.view.world(lx, lz);
@@ -58,7 +64,7 @@ export function buildFacilities() {
       icon: E.icon || '●',
       area,
       zone: zoneOf(area),
-      genre: genreOfArea(area.id),
+      genre: (E.genre && GENRES[E.genre]) || genreOfArea(area.id), // 店ごとのジャンル指定（Lily Drop は歓楽街）があればそれを
       entry: entryOf(E, S),
       x: mid.x,
       z: mid.z,

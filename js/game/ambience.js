@@ -345,10 +345,7 @@ export class Ambience {
     const t = ctx.currentTime + 0.02;
     if (this.sfx(kind, out, t, V)) return;
     if (kind === 'school' || kind === 'flyover') {
-      // ざーっと水を切る音（大きな影は低く、長く）
-      const low = kind === 'flyover';
-      for (let k = 0; k < 3; k++) this.hiss(out, t + k * (low ? 0.9 : 0.35), low ? 3.2 : 1.6, { vol: low ? 0.07 : 0.05, freq: low ? 380 : 1400, q: 0.7, type: 'bandpass' });
-      if (low) this.tone(out, t, 55, 4, { vol: 0.08, attack: 1.2 });
+      // 魚の群れ・大きな影（マンタ・ジンベエザメ）が通りすぎるときは、音を鳴らさない（2026-12-16 ユーザー指示「マンタと魚が通過した時の音を消して」）
     } else if (kind === 'vent') {
       // ごぼごぼ：低いうなり＋泡のはじける音
       this.hiss(out, t, 3.5, { vol: 0.12, freq: 260, q: 0.8, type: 'lowpass' });

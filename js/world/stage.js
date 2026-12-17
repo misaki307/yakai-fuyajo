@@ -16,9 +16,8 @@ import * as THREE from 'three';
 import { MOON_DIR } from './moonlight.js';
 import { smoothTexture } from './smoothTex.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AREAS, areaById } from '../data/areas.js';
-import { facadeTexture, signTexture } from './textures.js';
+import { signTexture } from './textures.js';
 import * as TOWN from './town.js';
 import { repaintSigns } from './signRepaint.js';
 
@@ -40,9 +39,12 @@ export const LOCATIONS = [
 // view：エリアマップから飛んだときに立つ位置と向き（シーンの中の座標）
 // label・icon：地図と、街の上に浮かぶ大きな看板に出す施設の名前とマーク（無いものは出さない）
 // pit：地下（ライブハウスのホール）の範囲。街の地面をそこだけ抜く（シーンの中の座標 [x0, z0, x1, z1]）
+// cut：シーンの中の、消す範囲（[x0, z0, x1, z1]、シーンの中の座標）。模型に残っていた書き割りの板などを、形もぶつかりも消す
 export const EMBEDS = [
   // 路地：ゴールデン街の区画に、南の広い通りへ口を開けて差しこむ（口は街の z = 26.5、奥は z = -15.5）
-  { id: 'alley', file: 'alley', area: 'roji', x: 270, z: 15.5, rot: 0, region: [-3.3, -29, 3.3, 10.5], view: { x: 0, z: 16, yaw: 0 }, label: '飲み屋の路地', icon: '酒' },
+  { id: 'alley', file: 'alley', area: 'roji', x: 270, z: 15.5, rot: 0, region: [-3.3, -29, 3.3, 10.5], view: { x: 0, z: 16, yaw: 0 }, label: '飲み屋の路地', icon: '酒',
+    // 2026-12-18「スナックの街も変えて」：両側の古い単色の壁・窓・ひさし・壁の看板を隠す（地面・路地の小物・入口の看板「夜海横丁」・営業中の札・自販機は残す）
+    hide: /^(Stained plaster|Smoked green glass|Old enamel|Deep crevice|Oxidised metal|Grimy tile|Corrugated steel|Red painted steel|Amber fluorescent|Cold fluorescent)|^Printed sign (?!夜海横丁|営業中|飲料)/ },
   // 大通り：西武新宿駅前の広場に、北側に店が並ぶように置く
   { id: 'taxi', file: 'taxi', area: 'taxi', x: -140, z: 155, rot: 0, region: [-21, -1.5, 21, 14.5], view: { x: 0, z: 13, yaw: 0 }, label: 'タクシー乗り場', icon: '車' },
   // 建物ごとのシーン（外観＋店の中）。ガラスのドアから歩いて入れる。roofed：天井があるので、中では天井より上に浮かない
@@ -50,7 +52,7 @@ export const EMBEDS = [
   // ホストクラブ NOIR：シャンパンタワーの広場の南側に、入口を広場（北）へ向けて
   { id: 'hostclub', file: 'hostclub', area: 'host', x: 185, z: -102.5, rot: Math.PI, roofed: true, region: [-4.6, -5.8, 4.6, 4.2], seeds: [{ x: 0, z: 0 }], view: { x: 0, z: 10, yaw: 0 }, label: 'HOST CLUB NOIR', icon: '♛' },
   // コンビニ NIGHT MART：駐車場の北側に、店先を駐車場（南）へ向けて
-  { id: 'konbini', file: 'konbini', area: 'konbini', x: 99, z: -144.3, rot: 0, roofed: true, region: [-2.3, -3.8, 2.3, 3.7], seeds: [{ x: 0, z: 0 }], view: { x: 0, z: 9, yaw: 0 }, label: 'NIGHT MART', icon: '24' },
+  { id: 'konbini', file: 'konbini', area: 'konbini', x: 99, z: -144.3, rot: 0, roofed: true, region: [-2.3, -3.8, 2.3, 3.7], seeds: [{ x: 0, z: 0 }], view: { x: 0, z: 9, yaw: 0 }, cut: [-8, 10.2, 8, 13], label: 'NIGHT MART', icon: '24' },
   // ===== 音楽街（DJの野外ステージの広場を囲む） =====
   // カラオケ 深夜歌館：広場の南の建物に、入口を広場（北）へ向けて。個室は受付の奥（案内板の前から移る）
   { id: 'karaoke', file: 'karaoke', area: 'dj', x: -113, z: -33.3, rot: Math.PI, roofed: true, region: [-4.3, -17.9, 4.3, -0.3], seeds: [{ x: 0, z: -3 }, { x: 0, z: -14 }], view: { x: 0, z: 6, yaw: 0 }, label: 'カラオケ 深夜歌館', icon: '♪' },
@@ -66,6 +68,7 @@ export const EMBEDS = [
   // ===== 大通り =====
   // （深海水族館のブースは、ユーザーの指示で 2026-12-02 に外した。models/stage/aquarium.* は残してある）
   // コンカフェ Lily Drop：商業街、コンビニの駐車場の南の建物に、入口を駐車場（北）へ向けて。メイドカエルたちのお店
+  //   地図・入口のリング・案内では歓楽街のお店（genre: 'kanraku'、2026-12-16 ユーザー指示）
   // バー Nocturne：路地の入口と同じ、路地裏の東西の通りに、入口を通り（南）へ向けて
   { id: 'nocturne', file: 'nocturne', area: 'roji', x: 230.55, z: 18.52, rot: -0.0345, roofed: true, region: [-4, -3.5, 4, 4], seeds: [{ x: 0, z: 2 }], view: { x: 0, z: 9, yaw: 0 }, label: 'BAR Nocturne', icon: '酒' },
   // 住宅街と公園：北西の空き地に。南を東西に横切る道（z 5〜12）が街につながる。北へ住宅街の道、南に公園
@@ -73,8 +76,10 @@ export const EMBEDS = [
   // 美大生の部屋：公園の前の道の東どなり。アパートの1階
   { id: 'studentroom', file: 'studentroom', area: 'jutaku', x: -264, z: -246.4, rot: 0, roofed: true, region: [-3.2, -2.9, 3.2, 2.9], seeds: [{ x: 0, z: 1.5 }], view: { x: -2.22, z: 7, yaw: 0 }, label: '美大生の部屋', icon: '筆' }, // 入口のドアは左寄り（x = -2.2）
   // 高速道路（デコトラの道）：西の線路の少し西を、南北に150m
-  { id: 'decotora', file: 'decotora', area: 'highway', x: -240, z: 0, rot: 0, region: [-5, -74, 5, 74], seeds: [{ x: 0, z: 0 }], view: { x: 0, z: 60, yaw: 0 }, label: '高速道路', icon: '道' },
-  { id: 'concafe', file: 'concafe', area: 'konbini', x: 91.3, z: -113.6, rot: Math.PI, roofed: true, region: [-3, -7.3, 1.6, -0.6], seeds: [{ x: -0.5, z: -3 }], view: { x: 0, z: 6, yaw: 0 }, label: 'Lily Drop', icon: '♡' },
+  { id: 'decotora', file: 'decotora', area: 'highway', x: -240, z: 0, rot: 0, region: [-5, -74, 5, 74], seeds: [{ x: 0, z: 0 }], view: { x: 0, z: 60, yaw: 0 }, label: '高速道路', icon: '道',
+    // 街灯：模型には z -30〜30 の 6 本だけ（12m おきに左右交互）。同じ街灯を写して、道路の端から端まで同じ間隔で（2026-12-17 ユーザー指示「高速道路に街灯等間隔で置いて」）
+    lamps: { box: [-6.6, -0.1, 29.8, -4.6, 6, 30.2], ox: -6.45, oz: 30, pool: [1.6, 3.6], at: [[6.45, 42, Math.PI], [-6.45, 54, 0], [6.45, 66, Math.PI], [-6.45, -42, 0], [6.45, -54, Math.PI], [-6.45, -66, 0]] } },
+  { id: 'concafe', file: 'concafe', area: 'konbini', genre: 'kanraku', x: 91.3, z: -113.6, rot: Math.PI, roofed: true, region: [-3, -7.3, 1.6, -0.6], seeds: [{ x: -0.5, z: -3 }], view: { x: 0, z: 6, yaw: 0 }, label: 'Lily Drop', icon: '♡' },
   // ===== 路地裏に足した小さなシーン（2026-12-16。tools/backalley_prep.py → stage_to_glb.py）=====
   // どれも原点＝路地の口のまん中。口が通りに向くように、区画の建物に差しこむ（rot π：口が北、-π/2：口が西）
   // Yakai_Back_Alleys.blend の3本の路地
@@ -86,6 +91,17 @@ export const EMBEDS = [
   { id: 'tachinomi', file: 'tachinomi', area: 'roji', x: 201, z: -13, rot: -Math.PI / 2, region: [-2, -3.5, 2, -0.5], seeds: [{ x: 0, z: -1.5 }], view: { x: 0, z: 4, yaw: 0 } }, // ビルの隙間の立ち飲み屋
   { id: 'shuseki', file: 'shuseki', area: 'roji', x: 271, z: 103, rot: -Math.PI / 2, region: [-2.4, -4.5, 2.4, -0.5], seeds: [{ x: 0, z: -1.5 }], view: { x: 0, z: 4, yaw: 0 } }, // 外階段下の共同集積所
   { id: 'bikeshop', file: 'bikeshop', area: 'roji', x: 258, z: -24, rot: -Math.PI / 2, region: [-2.4, -4.5, 2.4, -0.5], seeds: [{ x: 0, z: -1.5 }], view: { x: 0, z: 4, yaw: 0 } }, // 突き当たりの自転車修理屋
+  // ===== 路地裏の奥（2026-12-17 ユーザー指示。Yakai_Cliff_Market.blend / Yakai_Repair_Court.blend → stage_to_glb.py）=====
+  // 崖沿いの夜市：南東の低い裏のかたまりだった区画（x 278〜312, z 78〜133）を水路ごと 10.6m 掘る。まん中の島の崖に屋台、まわりは水路。
+  //   水路の表（模型の +X）を西の南北の道へ向けて（rot π）。島の裏（東）と両端の連絡橋の下まで泳いで回れる。
+  //   terrain：地形の高さ（水路の底〜崖の上）で当たる。liner：掘った穴の壁と底（街の地面の下）
+  //   STAGE_TERRAIN=1 STAGE_FLOOR_BASE=-10.6 Blender -b --disable-autoexec Yakai_Cliff_Market.blend --python tools/stage_to_glb.py -- models/stage ichiba
+  { id: 'ichiba', file: 'ichiba', area: 'roji', x: 295, z: 93, rot: Math.PI, terrain: true, pit: [-17, -40, 17, 15], liner: 10.8, areaLights: 0.06,
+    glowLights: [[-1.2, 4.3, 1.2, '#ffb060', 9], [0.8, 6.6, -7.4, '#ffb060', 9], [-1.0, 8.9, -16, '#ffb060', 9], [1.0, 10.8, -24, '#ffb060', 9], [-12, 4.0, 1.0, '#ffa850', 8], [-12.6, 8.3, -16.2, '#ffa850', 8], [-11.6, 6.0, -7.3, '#40e0d0', 7], [-10.8, 10.0, -24.5, '#40e0d0', 7]], // 表の屋台4軒・裏の屋台2軒の琥珀灯、裏の縁の青灯
+    region: [4, -36, 16, 11.5], seeds: [{ x: 10, z: 0 }, { x: -15, z: -10 }], view: { x: 12, z: 13.5, yaw: 0 }, entry: { x: 19, z: 13, nx: 1, nz: 0 }, label: '崖沿いの夜市', icon: '灯' }, // 入口のしるしは北西の岸（西の道から見える）
+  // 修理屋横丁：夜市の東、北の空き地から南へ入る脇道の突き当たり。作業場の庭（巻き上げ機・作業灯）を脇道（北）へ向けて
+  //   STAGE_SKIP="暗い海底の砂" Blender -b --disable-autoexec Yakai_Repair_Court.blend --python tools/stage_to_glb.py -- models/stage shuri
+  { id: 'shuri', file: 'shuri', area: 'roji', x: 333, z: 99, rot: Math.PI, areaLights: 0.06, glowLights: [[-4.5, 2.4, -0.6, '#ffe2a8', 7], [0.5, 2.4, -0.6, '#ffe2a8', 7], [4.5, 2.4, -0.6, '#ffe2a8', 7], [-1, 3.0, -3.0, '#50e8c8', 6]], region: [-6, 0.5, 6, 6.5], seeds: [{ x: 0, z: 3 }], view: { x: 0, z: 11, yaw: 0 }, label: '修理屋横丁', icon: '工' },
 ];
 
 // シーンの中でつながっていない部屋どうしを、暗転で行き来する（カラオケの受付 ⇔ 個室）
@@ -153,7 +169,9 @@ export const DOORS = [
 // 'plaza' のものは、広場のまん中 P と広さ S（= 19m）から位置を出す（前の街のときと同じ置き方）
 export const SPOTS = {
   // --- 街の広場（DJクラブの野外ステージ・コンビニの駐車場） ---
-  dj: { where: 'abyss', x: 0, y: 1.05, z: -13.0, yaw: 0 }, // クラブ ABYSS の奥、ステージ台の上のDJ卓のうしろ（LEDの壁の前。フロアを向く）。卓から体が出るよう、DJ台に乗せた高さ
+  // クラブ ABYSS のDJ卓の上（ミキサーの上に乗ってフロアを向く）。
+  // 2026-12-17 ユーザー「カニが全然見つからない」→ 卓のうしろ（z -13, y 1.05）だと、28cm の体が高さ 1.65m の卓に完全に隠れていた。卓の天板（z -11.5〜-10.6、高さ 約1.8m）に乗せた
+  dj: { where: 'abyss', x: 0, y: 1.84, z: -11.1, yaw: 0 },
   guard: { where: 'abyss', x: 2.75, z: 1.1, yaw: 0 }, // クラブ ABYSS の入口、ロープの横（通りを向く）
   rehearse: { where: 'undertow', x: 0.6, y: -0.75, z: -11.4, yaw: 0 }, // ライブハウス UNDERTOW のステージの上（客席を向く）
   guitar: { where: 'plaza', area: 'dj', at: (P, S) => ({ x: P.x - 3.4, y: 1.45, z: P.z - S / 2 + 6.8, yaw: 0 }) }, // ステージの上、DJブースの左
@@ -162,7 +180,9 @@ export const SPOTS = {
   stream: { where: 'streamer', x: 0, y: 0.75, z: 0.2, yaw: Math.PI }, // 配信部屋のゲーミングチェア（モニターの前）
   // --- 路地（alley） ---
   drunk: { where: 'alley', x: 0.6, z: 7, yaw: 0, end: { x: -1.3, z: -1.25 } }, // 路地の入口 → 自販機の前で寝る
-  study: { where: 'studentroom', x: 0.15, y: 0.62, z: 0.1, yaw: Math.PI }, // 美大生の部屋の椅子（奥の机とノートパソコンに向かう）
+  // 美大生の部屋の床、散らばったスケッチの上で課題をする（横を向いて座る）。
+  // 2026-12-17「見つからない」→ 椅子の上（x 0.15, y 0.62, z 0.1）だと、入口から見て椅子の背もたれ（高さ1.39m）に体が全部隠れていた
+  study: { where: 'studentroom', x: -0.6, y: 0.04, z: 0.8, yaw: Math.PI / 2 },
   drunk_b: { where: 'alley', x: -0.4, z: 9.5, yaw: 0, end: { x: 1.55, z: 0.3 } }, // ちびタコ：ゴミ箱と段ボールの横で丸くなる
   // --- 大通り（taxi） ---
   taxi: { where: 'taxi', x: -8.5, y: 0.3, z: 3.3, yaw: -Math.PI / 2, far: { x: -20.5, z: 3.3 } }, // 乗り場の先頭（西向き）
@@ -242,6 +262,85 @@ class Nav {
     this.openEdge = false;
     this.floorBase = g.floorBase ?? -0.5; // 床の高さの基準（地下のある舞台は低い）
     this.floorStep = g.floorStep ?? 0.01; // 床の高さのきざみ（階段で上がる舞台は 2cm）
+    this.terrain = !!g.terrain; // 地形のある舞台（崖沿いの夜市）：床の高さ＝地形のてっぺん。それより低い所は岩の中
+  }
+
+  // ---------- 地形のある舞台：高さ y（シーンの中の高さ）で、地形の中のマスから r 以上はなれるように押し出す ----------
+  // マスの地形が y より高ければ壁。シーンの外（掘った穴の外）は街の地面（高さ 0）より下が壁
+  terrainSolid(i, j, y) {
+    if (i < 0 || j < 0 || i >= this.W || j >= this.H) return y < 0.05;
+    const f = this.floor[j * this.W + i];
+    return (f ? f * this.floorStep + this.floorBase : this.floorBase) > y;
+  }
+  collideTerrain(p, y, r) {
+    const cs = this.cell;
+    const yb = y - 0.25; // 体の下のほう
+    for (let it = 0; it < 3; it++) {
+      let moved = false;
+      let deep = false;
+      const i0 = Math.floor((p.x - r - this.x0) / cs);
+      const i1 = Math.floor((p.x + r - this.x0) / cs);
+      const j0 = Math.floor((p.z - r - this.z0) / cs);
+      const j1 = Math.floor((p.z + r - this.z0) / cs);
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          if (!this.terrainSolid(i, j, yb)) continue;
+          const qx = Math.min(Math.max(p.x, this.x0 + i * cs), this.x0 + (i + 1) * cs);
+          const qz = Math.min(Math.max(p.z, this.z0 + j * cs), this.z0 + (j + 1) * cs);
+          const dx = p.x - qx;
+          const dz = p.z - qz;
+          const d = Math.hypot(dx, dz);
+          if (d >= r) continue;
+          if (d < 1e-4) {
+            deep = true;
+            continue;
+          }
+          p.x += (dx / d) * (r - d);
+          p.z += (dz / d) * (r - d);
+          moved = true;
+        }
+      }
+      if (deep) {
+        // 地形の中へ入りこんだ：いちばん近い、地形より上のマスへ
+        const ci = Math.floor((p.x - this.x0) / cs);
+        const cj = Math.floor((p.z - this.z0) / cs);
+        for (let rr = 1; rr < 24; rr++) {
+          let best = null;
+          let bd = Infinity;
+          for (let dj = -rr; dj <= rr; dj++) {
+            for (let di = -rr; di <= rr; di++) {
+              if (Math.max(Math.abs(di), Math.abs(dj)) !== rr || this.terrainSolid(ci + di, cj + dj, yb)) continue;
+              const d = di * di + dj * dj;
+              if (d < bd) {
+                bd = d;
+                best = [ci + di, cj + dj];
+              }
+            }
+          }
+          if (best) {
+            p.x = this.x0 + (best[0] + 0.5) * cs;
+            p.z = this.z0 + (best[1] + 0.5) * cs;
+            break;
+          }
+        }
+      }
+      if (!moved && !deep) break;
+    }
+  }
+
+  // 範囲 [x0, z0, x1, z1]（シーンの中の座標）のマスを、何も無いことにする（cut で消した物のぶつかり）
+  cut([x0, z0, x1, z1]) {
+    for (let j = 0; j < this.H; j++)
+      for (let i = 0; i < this.W; i++) {
+        const x = this.x0 + (i + 0.5) * this.cell;
+        const z = this.z0 + (j + 0.5) * this.cell;
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+        const c = j * this.W + i;
+        this.walk[c] = 0;
+        this.floor[c] = 0;
+        this.ceil[c] = 0;
+        this.top[c] = 0;
+      }
   }
 
   // 街に埋めこんだシーン：シーンの物が何もないマスは、街の地図で歩けるなら歩ける（シーンの外まわりが街の道につながる）
@@ -681,6 +780,14 @@ class NavView {
   }
   collide(p, r) {
     const l = this.local(p.x, p.z);
+    // 地形のある舞台（崖沿いの夜市）：高さごとの地形で当たる
+    if (this.nav.terrain && p.y != null) {
+      this.nav.collideTerrain(l, p.y - this.y, r);
+      const w = this.world(l.x, l.z);
+      p.x = w.x;
+      p.z = w.z;
+      return;
+    }
     // 屋根・壁の上より高いところを泳いでいるときは当たらない
     if (p.y != null && this.nav.top && p.y > this.y + this.nav.topNear(l.x, l.z, r + 0.3) + 0.4) return;
     this.nav.collide(l, r);
@@ -760,6 +867,107 @@ class GisNav {
 
 const fetchBin = (url) => fetch(url).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b));
 const fetchJson = (url) => fetch(url).then((r) => r.json());
+// シーンの模型から、範囲 [x0, z0, x1, z1]（シーンの中の座標）にまん中がある三角を消す
+function cutModel(model, [x0, z0, x1, z1]) {
+  model.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  let n = 0;
+  model.traverse((m) => {
+    if (!m.isMesh) return;
+    const g = m.geometry;
+    const pos = g.attributes.position;
+    const idx = g.index;
+    const nT = (idx ? idx.count : pos.count) / 3;
+    const keep = [];
+    for (let t = 0; t < nT; t++) {
+      let cx = 0, cz = 0;
+      for (let k = 0; k < 3; k++) {
+        v.fromBufferAttribute(pos, idx ? idx.getX(t * 3 + k) : t * 3 + k).applyMatrix4(m.matrixWorld);
+        cx += v.x / 3;
+        cz += v.z / 3;
+      }
+      if (cx >= x0 && cx <= x1 && cz >= z0 && cz <= z1) { n++; continue; }
+      for (let k = 0; k < 3; k++) keep.push(idx ? idx.getX(t * 3 + k) : t * 3 + k);
+    }
+    if (keep.length === nT * 3) return;
+    g.setIndex(keep);
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+  });
+  return n;
+}
+
+// 模型の一部（[x0, y0, z0, x1, y1, z1] の中に、三角形のまん中があるもの）を写しとって、新しい形にする（材質はそのまま使う）
+// ox・oz：写しとった形の原点にする所（模型の中の座標）
+function copyModelPart(model, [x0, y0, z0, x1, y1, z1], ox, oz) {
+  model.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(model.matrixWorld).invert();
+  const rel = new THREE.Matrix4();
+  const out = new THREE.Group();
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  model.traverse((m) => {
+    if (!m.isMesh || Array.isArray(m.material)) return;
+    rel.multiplyMatrices(inv, m.matrixWorld);
+    const pos = m.geometry.attributes.position;
+    const idx = m.geometry.index;
+    const nT = (idx ? idx.count : pos.count) / 3;
+    const P = [];
+    for (let t = 0; t < nT; t++) {
+      const at = (k) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
+      a.fromBufferAttribute(pos, at(0)).applyMatrix4(rel);
+      b.fromBufferAttribute(pos, at(1)).applyMatrix4(rel);
+      c.fromBufferAttribute(pos, at(2)).applyMatrix4(rel);
+      const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3, cz = (a.z + b.z + c.z) / 3;
+      if (cx < x0 || cx > x1 || cy < y0 || cy > y1 || cz < z0 || cz > z1) continue;
+      for (const v of [a, b, c]) P.push(v.x - ox, v.y, v.z - oz);
+    }
+    if (!P.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.computeVertexNormals();
+    out.add(new THREE.Mesh(g, m.material));
+  });
+  return out;
+}
+// 道路の街灯の下の、光のたまり（本物のライトは増やさない：うすく光る円を道路に置く）
+let poolTex = null;
+function lightPool(color, r) {
+  if (!poolTex) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const x = cv.getContext('2d');
+    const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,0.45)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 64, 64);
+    poolTex = new THREE.CanvasTexture(cv);
+  }
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ map: poolTex, color, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  return m;
+}
+// 模型の街灯を写して、等間隔に並べる（def.lamps：{ box, ox, oz, at: [[x, z, 向き(ラジアン)], ...], pool: [光のたまりの x のずれ, 半径] }）
+function addLamps(model, L) {
+  const src = copyModelPart(model, L.box, L.ox, L.oz);
+  if (!src.children.length) return 0;
+  for (const [x, z, rot] of L.at) {
+    const lamp = src.clone();
+    lamp.position.set(x, 0, z);
+    lamp.rotation.y = rot;
+    if (L.pool) {
+      const p = lightPool('#a8ccff', L.pool[1]);
+      p.position.set(L.pool[0], 0.07, 0);
+      lamp.add(p);
+    }
+    model.add(lamp);
+  }
+  return L.at.length;
+}
+
 async function loadScene(file) {
   const base = `models/stage/${file}`;
   const [meta, bytes, gltf] = await Promise.all([fetchJson(`${base}.json`), fetchBin(`${base}.grid.bin`), loader.loadAsync(`${base}.glb`)]);
@@ -778,13 +986,25 @@ function hingesOf(model, meta, view) {
     })
     .filter(Boolean);
 }
-function lightsOf(meta, view) {
+// areaK：面ライト（AREA。撮影用の大きな明かり）も、この割合の明るさの点の明かりとして灯す（崖沿いの夜市・修理屋横丁）
+function lightsOf(meta, view, areaK = 0) {
   return meta.lights
-    .filter((l) => l.type === 'POINT' || l.type === 'SPOT')
+    .filter((l) => l.type === 'POINT' || l.type === 'SPOT' || (areaK > 0 && l.type === 'AREA'))
     .map((l) => {
       const w = view.world(l.pos[0], l.pos[2]);
-      return { pos: new THREE.Vector3(w.x, l.pos[1] + view.y, w.z), color: new THREE.Color(...l.color), power: l.energy * LIGHT_K };
+      return { pos: new THREE.Vector3(w.x, l.pos[1] + view.y, w.z), color: new THREE.Color(...l.color), power: l.energy * LIGHT_K * (l.type === 'AREA' ? areaK : 1) };
     });
+}
+
+// 掘った穴（崖沿いの夜市）の壁と底：街の地面の下が見えないように、内側だけ描く箱（上の面は無し）
+function pitLiner([x0, z0, x1, z1], depth) {
+  const geo = new THREE.BoxGeometry(x1 - x0, depth, z1 - z0);
+  geo.translate((x0 + x1) / 2, -depth / 2, (z0 + z1) / 2);
+  const wall = new THREE.MeshLambertMaterial({ color: '#1d3238', side: THREE.BackSide });
+  const none = new THREE.MeshBasicMaterial({ visible: false });
+  const m = new THREE.Mesh(geo, [wall, wall, none, wall, wall, wall]); // +x, -x, +y（上：無し）, -y（底）, +z, -z
+  m.name = 'pit-liner';
+  return m;
 }
 
 // 舞台の状態（読み込んだあとに中身が入る）
@@ -862,7 +1082,8 @@ export function collideWorld(p, r = 0.9) {
   if (L.indoor) return L.view.collide(p, Math.min(r, 0.3));
   const E = embedAt(p.x, p.z, 1.0);
   if (E) return E.view.collide(p, Math.min(r, 0.3));
-  TOWN.collide(p, r);
+  // 2026-12-18「ビルの間が通れない」：街の建物の地図は 1m のマスなので、体の半径は小さめ（0.45m）にして、見えているすき間は通れるように
+  TOWN.collide(p, Math.min(r, 0.45));
   collideExteriors(p, Math.min(r, 0.4));
 }
 // 外で浮かべる高さの上限（いちばん高いタワー 95m の上まで）
@@ -881,6 +1102,9 @@ export function heightRange(x, z, y = null) {
     if (y == null || y < c) return [lo, Math.max(lo + 0.2, c - 0.35)];
     return [Math.max(lo, E.view.y + E.nav.topNear(E.view.local(x, z).x, E.view.local(x, z).z, 0.3) + 0.4), OUT_TOP];
   }
+  const lo0 = Math.max(1.0, TOWN.seabedY(x, z) + 0.8);
+  const room = TOWN.ROOMS.length ? TOWN.roomRange(x, z, y, lo0) : null; // 中に入れる部品のビル（D05 ライブハウス）：1階の天井まで・屋根の上
+  if (room) return [room[0], room[1] ?? OUT_TOP];
   const top = exteriorTop(x, z, 0.3); // 建物の屋根の上にいるときは、屋根より下へ沈まない
   if (top != null && y != null && y > top) return [top + 0.6, OUT_TOP];
   return [Math.max(1.0, TOWN.seabedY(x, z) + 0.8), OUT_TOP];
@@ -932,7 +1156,13 @@ export async function loadStage(scene, { mobile = false } = {}) {
     group.rotation.y = def.rot;
     group.add(model);
     root.add(group);
+    if (def.cut) cutModel(model, def.cut);
+    // hide：材質の名前で、模型の一部を見えなくする（飲み屋の路地の古い壁。かわりに roji.js が新しいビルを並べる）。ドア（hinge）はそのまま
+    if (def.hide) model.traverse((o) => { if (o.isMesh && !o.userData.hinge && def.hide.test(o.material?.name || '')) o.visible = false; });
+    if (def.lamps) addLamps(model, def.lamps);
+    if (def.liner) group.add(pitLiner(def.pit, def.liner));
     const nav = new Nav(meta, bytes, [0, 0, 0]);
+    if (def.cut) nav.cut(def.cut);
     const view = new NavView(nav, { x: def.x, y: EMBED_Y, z: def.z, rot: def.rot });
     const E = { ...def, def, group, nav, view, meta };
     // 外枠（街の座標の四角）
@@ -955,7 +1185,12 @@ export async function loadStage(scene, { mobile = false } = {}) {
       return 'open';
     };
     nav.prefill(def.seeds || [def.view]); // 建物の中のつながっている所（隣のビルの箱の中などは数えない）
-    outdoor.lights.push(...lightsOf(meta, view));
+    outdoor.lights.push(...lightsOf(meta, view, def.areaLights || 0));
+    // 模型の灯り（屋台の琥珀灯・作業灯）の前に置く、小さな点の明かり（シーンの中の座標 [x, y, z, 色, 明るさ]）
+    for (const [lx, ly, lz, col, pw] of def.glowLights || []) {
+      const w = view.world(lx, lz);
+      outdoor.lights.push({ pos: new THREE.Vector3(w.x, ly + view.y, w.z), color: new THREE.Color(col), power: pw });
+    }
     outdoor.hinges.push(...hingesOf(model, meta, view));
     STAGE.embeds[def.id] = E;
   }
@@ -971,7 +1206,8 @@ export async function loadStage(scene, { mobile = false } = {}) {
     });
     E.nav.finish([E.def.view, ...(E.def.seeds || [])]); // 入口（エリアマップから飛んだときに立つ所）と店の中からつながっている所だけ
   }
-  addFiller(root, mobile);
+  // 消した建物のはみ出し（TOWN.FILLER）は箱で埋めない：そのマスは streetscape.js の部品のビルと「ビルの裏のかたまり」が埋めるので、
+  // 箱を置くと二重に重なって見える（2026-12-16 ユーザー指示「建物が重なってるから綺麗に並べて」）
 
   // ---------- 店の中 ----------
   for (const { def, meta, bytes, model } of rooms) {
@@ -1110,48 +1346,6 @@ export async function loadStage(scene, { mobile = false } = {}) {
 }
 
 // ---------- 消した建物の、シーンの外にはみ出した部分を箱で埋め直す ----------
-function addFiller(root, mobile) {
-  if (!TOWN.FILLER.length) return;
-  // 同じ行で、高さの近いマスをつなげて1つの箱に
-  const rows = new Map();
-  for (const f of TOWN.FILLER) {
-    const key = f.z;
-    if (!rows.has(key)) rows.set(key, []);
-    rows.get(key).push(f);
-  }
-  const tex = facadeTexture(777, '#ff4a7a', 'shack');
-  const mat = new THREE.MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.45, flatShading: true });
-  const geos = [];
-  for (const [z, list] of rows) {
-    list.sort((a, b) => a.x - b.x);
-    let run = null;
-    const flush = () => {
-      if (!run) return;
-      const w = run.x1 - run.x0;
-      const h = run.h;
-      const geo = new THREE.BoxGeometry(w, h, 1);
-      const uv = geo.attributes.uv;
-      const faces = [[1, h], [1, h], [0.01, 0.01], [0.01, 0.01], [w, h], [w, h]];
-      for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) uv.setXY(f * 4 + k, uv.getX(f * 4 + k) * (faces[f][0] / 3), uv.getY(f * 4 + k) * (faces[f][1] / 6));
-      geo.translate((run.x0 + run.x1) / 2, h / 2, z + 0.5);
-      geos.push(geo);
-      run = null;
-    };
-    for (const f of list) {
-      if (run && f.x === run.x1 && Math.abs(f.h - run.h) <= 3) run.x1 += 1;
-      else {
-        flush();
-        run = { x0: f.x, x1: f.x + 1, h: f.h };
-      }
-    }
-    flush();
-  }
-  const m = new THREE.Mesh(mergeGeometries(geos), mat);
-  m.userData.outdoor = true;
-  if (mobile) m.matrixAutoUpdate = false;
-  root.add(m);
-}
-
 // ---------- 店のドア：ネオンの枠と、店の名前の看板 ----------
 // big：街の建物の壁のドア（遠くからも分かるよう、ドアの上に大きな看板も）
 function addDoorDressing(parent, extras, d, big) {

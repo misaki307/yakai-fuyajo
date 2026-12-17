@@ -236,7 +236,8 @@ city.cutGround(
     return [Math.min(...ps.map((p) => p.x)), Math.min(...ps.map((p) => p.z)), Math.max(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.z))];
   }),
 );
-city.cutPits(streetscape.pits || []); // 半地下の DJ クラブ（D07）の足もとも、街の地面を抜く
+city.cutPits(streetscape.pits || []);
+TOWN.openRooms(streetscape.rooms || []); // 正面が開いたライブハウス（D05）の1階に、入れるようにする // 半地下の DJ クラブ（D07）の足もとも、街の地面を抜く
 // 遠くから見える目印（光の柱＋看板）・入口のリング・中央広場・ナビ
 const landmarks = buildLandmarks(scene);
 const wayfind = buildWayfinding(scene, { mobile: TOUCH });
@@ -259,7 +260,7 @@ const creatures = CREATURES.map((d) => new Creature(d, scene, { onEvent }));
 const diver = new Diver(scene); // 自分（ダイバー）
 // 街の住人（観察できる子と同じ種類の、ほかの子たち）も、同じ GLB を使うので一緒に読む
 const [townsfolk] = await Promise.all([
-  buildTownsfolk(scene, { mobile: TOUCH, onFoodArrive: (a, f) => residentAtFood(a, f) }),
+  buildTownsfolk(scene, { mobile: TOUCH, onFoodArrive: (a, f) => residentAtFood(a, f), venues: streetscape.venues }),
   ...creatures.map((c) => c.load()),
   diver.load().catch((e) => console.warn('ダイバーを読めませんでした', e)),
 ]);
@@ -1442,41 +1443,7 @@ function updateDemo(dt) {
 const fadeEl = document.getElementById('fade');
 let transit = null;
 let doorPrompt = null; // いま近くにあるドア { text, go }
-// ---------- 泳ぎの効果音：魚の群れが横を通りすぎる・群れが逃げる・ひれのひとかき ----------
-const passState = new Map(); // 群れ → { d：前の距離, t：最後に鳴らした時刻 }
-let strokeCycle = 0;
-function swimSounds(dt) {
-  if (STAGE.active !== 'outdoor') return;
-  const cam = diver.group.position; // 魚が気にするのはダイバー（左右はカメラの向きで）
-  const camDir = camera.getWorldDirection(new THREE.Vector3());
-  const rx = -camDir.z, rz = camDir.x; // 右の向き
-  for (const sc of fish.schools) {
-    if (!sc.mesh.visible) continue;
-    const L = sc.lead;
-    const d = Math.hypot(L.x - cam.x, L.y - cam.y, L.z - cam.z);
-    let st = passState.get(sc);
-    if (!st) passState.set(sc, (st = { d, t: -1e9, flee: 0 }));
-    // 近くを通りすぎる（6m の中に入ってきた）。同じ群れは 7 秒あける
-    if (d < 6 && st.d >= 6 && clock - st.t > 7) {
-      st.t = clock;
-      const pan = ((L.x - cam.x) * rx + (L.z - cam.z) * rz) / Math.max(d, 1);
-      ambience.fx('fishpass', { pan: pan * 0.9, vol: Math.min(1.2, 0.5 + sc.n / 120) });
-    }
-    // 自分がつっこんで群れがぱっと逃げた
-    if (d < 2.6 && st.d >= 2.6 && clock - st.flee > 3) {
-      st.flee = clock;
-      ambience.fx('scatter', { pan: ((L.x - cam.x) * rx + (L.z - cam.z) * rz) / Math.max(d, 1) * 0.6 });
-    }
-    st.d = d;
-  }
-  // ひれのひとかき（泳いでいるときだけ、とても小さく）
-  const sp = Math.hypot(rig.vel.x, rig.vel.y || 0, rig.vel.z);
-  const cyc = Math.floor((rig.stroke || 0) / Math.PI);
-  if (cyc !== strokeCycle) {
-    if (sp > 1.2 && rig.mode === 'explore') ambience.fx('stroke', { vol: Math.min(1.4, sp / 3) });
-    strokeCycle = cyc;
-  }
-}
+// 泳ぎの効果音（魚の群れが横を通りすぎる・群れが逃げる・ひれのひとかき）は鳴らさない：擦れるような変な音に聞こえるため（2026-12-16 ユーザー指示で廃止）
 function transition(fn) {
   if (transit) return;
   transit = { t: 0, fn, done: false };
@@ -1711,7 +1678,6 @@ function frame(now) {
     ambience.update(dt, camera.position, camDir, STAGE.active, started && !demo, started); // BGM はデモ中も鳴らす
   }
   fish.update(dt, clock, me, rig.vel);
-  if (started && !demo) swimSounds(dt);
   deep.group.visible = STAGE.active === 'outdoor';
   deep.update(clock, dt, me);
   jellyfish.group.visible = STAGE.active === 'outdoor';

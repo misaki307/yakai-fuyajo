@@ -246,7 +246,7 @@ async function buildKind(sp, count, group) {
   return { meshes, phase, look, pat, glow, order: [], height: size.y * k };
 }
 
-export async function buildTownsfolk(scene, { mobile = false, onFoodArrive = null } = {}) {
+export async function buildTownsfolk(scene, { mobile = false, onFoodArrive = null, venues = [] } = {}) {
   const group = new THREE.Group();
   scene.add(group);
   const r = rng(80808);
@@ -304,6 +304,129 @@ export async function buildTownsfolk(scene, { mobile = false, onFoodArrive = nul
     }
   });
   for (const K of kinds) for (const m of K.meshes) m.geometry.attributes.aPhase.needsUpdate = true;
+
+  // ---------- 新しいビルの店先（2026-12-18「追加した建物の中、そのエリアの生き物が利用してるように」） ----------
+  // そのエリアに住む種類の子（キャバ＝ウミウシ、ホスト＝コウイカ、路地裏＝タコ・アシカ、スナック＝シーラカンス、音楽街＝シオマネキ・シャコ・ペンギン）を、
+  // 種類ごとに半分まで、新しいビルの入口に 1〜2 ひきずつ。店先で立ち話 → 入口から中へ入る（しばらく見えない）→ 出てきて、また店先で…をくり返す
+  const VENUE_SHARE = mobile ? 0.35 : 0.5;
+  const venueOK = (V) => {
+    // 入口の前（1〜2.5m）が、建物の外の歩ける所か
+    for (const s of [0.9, 1.8]) {
+      const x = V.x + V.fx * s, z = V.z + V.fz * s;
+      if (TOWN.heightAt(x, z) > 0) return false;
+    }
+    return true;
+  };
+  {
+    const byArea = new Map();
+    for (const V of venues) {
+      if (!venueOK(V)) continue;
+      if (!byArea.has(V.area)) byArea.set(V.area, []);
+      byArea.get(V.area).push(V);
+    }
+    for (const list of byArea.values()) list.sort(() => r() - 0.5);
+    const used = new Map(); // V → 人数
+    let nv = 0;
+    list.forEach((sp, i) => {
+      if (!built[i]) return;
+      const vs = byArea.get(sp.area);
+      if (!vs?.length || sp.giant) return;
+      const mine = agents.filter((a) => a.K === built[i]);
+      const want = Math.floor(mine.length * VENUE_SHARE);
+      let vi = 0;
+      for (let n = 0; n < want; n++) {
+        const a = mine[n];
+        // まだ人の少ない入口へ（2 ひきまで）
+        let V = null;
+        for (let t = 0; t < vs.length && !V; t++) {
+          const c = vs[(vi + t) % vs.length];
+          if ((used.get(c) || 0) < 2) V = c;
+        }
+        if (!V) break;
+        vi = (vs.indexOf(V) + 1) % vs.length;
+        const slot = used.get(V) || 0;
+        used.set(V, slot + 1);
+        a.venue = V;
+        // 店先の立ち位置：入口から 1.1〜1.9m 前、2 ひきなら左右に少し離れて、向かい合うように
+        const side = slot === 0 ? rand(-0.4, 0.4) : (r() < 0.5 ? -1 : 1) * rand(0.9, 1.3);
+        const out = rand(1.1, 1.9) + a.size * 0.3;
+        a.vSpot = { x: V.x + V.fx * out + V.tx * side, z: V.z + V.fz * out + V.tz * side };
+        a.vDoor = { x: V.x + V.fx * 0.15 + V.tx * rand(-0.5, 0.5), z: V.z + V.fz * 0.15 + V.tz * rand(-0.5, 0.5) };
+        a.vState = r() < 0.3 ? 'inside' : 'stand';
+        a.inside = a.vState === 'inside';
+        a.vT = a.inside ? rand(2, 20) : rand(3, 16);
+        a.pos.set(a.vSpot.x, 0, a.vSpot.z);
+        a.yaw = Math.atan2(-V.fx, -V.fz) + rand(-0.6, 0.6);
+        a.route.length = 0;
+        a.wait = 0;
+        if (a.swim) a.h = rand(1.0, 2.2);
+        nv++;
+      }
+    });
+    console.info(`[townsfolk] 新しいビルの店先に ${nv} ひき（入口 ${used.size} か所）`);
+  }
+  // 店先の子の、ふだんの動き（エサ・観察・一緒に泳ぐのあいだは、そちらが先）
+  function venueStep(a, dt, t) {
+    const V = a.venue;
+    if (a.vState === 'inside') {
+      a.inside = true;
+      a.vT -= dt;
+      a.pos.set(a.vDoor.x, a.pos.y, a.vDoor.z);
+      if (a.vT <= 0) {
+        // 出てくる：入口から、店先の立ち位置へ
+        a.inside = false;
+        a.vState = 'out';
+        a.yaw = Math.atan2(V.fx, V.fz);
+      }
+      return;
+    }
+    a.inside = false;
+    const goal = a.vState === 'in' ? a.vDoor : a.vSpot;
+    const dx = goal.x - a.pos.x;
+    const dz = goal.z - a.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (a.vState === 'in' || a.vState === 'out' || a.vState === 'back') {
+      if (dist > 0.12) {
+        const step = Math.min(dist, a.speed * 0.8 * dt);
+        a.pos.x += (dx / dist) * step;
+        a.pos.z += (dz / dist) * step;
+        let dy = Math.atan2(dx, dz) - a.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        a.yaw += dy * Math.min(1, dt * 4);
+        a.vMoving = true;
+        if (a.vState === 'back') TOWN.collide(a.pos, 0.25); // 入口への出入り（1〜2m）は壁ぎわまで行くので、当たり判定は見ない
+        a.vT -= dt;
+        if (a.vState === 'in' && a.vT < -8) a.pos.set(goal.x, a.pos.y, goal.z); // 着けないときも、中へ
+        return;
+      }
+      a.vMoving = false;
+      if (a.vState === 'in') {
+        a.vState = 'inside';
+        a.vT = rand(8, 26); // 店の中で過ごす
+      } else {
+        a.vState = 'stand';
+        a.vT = rand(6, 18) * (a.res.trait.wait || 1);
+      }
+      return;
+    }
+    // 店先から離れていたら（エサ・一緒に泳いだあと）、店先へもどる。遠すぎて見えていなければ、そのまま店先へ
+    if (dist > 0.6) {
+      if (dist > 30 && !a.shownLast) a.pos.set(a.vSpot.x, a.pos.y, a.vSpot.z);
+      else a.vState = 'back';
+      return;
+    }
+    // 店先で：入口（ビル）のほうを向いて、ときどき、となりの子・通りのほうをきょろきょろ
+    a.vMoving = false;
+    a.vT -= dt;
+    const face = Math.atan2(-V.fx, -V.fz) + Math.sin(t * 0.35 + a.bob) * 0.7;
+    let dy = face - a.yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    a.yaw += dy * Math.min(1, dt * 1.2);
+    if (a.vT <= 0) {
+      a.vState = 'in';
+      a.vT = 0;
+    }
+  }
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -407,6 +530,10 @@ export async function buildTownsfolk(scene, { mobile = false, onFoodArrive = nul
       cand.sort((x, y) => x.score - y.score);
       const out = [];
       for (const { a, fav } of cand.slice(0, n)) {
+        if (a.venue) {
+          a.inside = false;
+          a.vState = 'back';
+        }
         a.food = food;
         a.foodFav = fav;
         a.foodT = 0;
@@ -518,6 +645,8 @@ export async function buildTownsfolk(scene, { mobile = false, onFoodArrive = nul
             a.route.length = 0;
             a.wait = rand(1, 3);
           }
+        } else if (a.venue) {
+          venueStep(a, dt, t);
         } else if (a.wait > 0) {
           a.wait -= dt;
           a.yaw += Math.sin(t * 0.7 + a.bob) * dt * 0.4; // 立ち止まってきょろきょろ
@@ -567,7 +696,7 @@ export async function buildTownsfolk(scene, { mobile = false, onFoodArrive = nul
           const want = Math.max(18 + (a.bob % 1) * 14, top + a.size * 0.5 + 3);
           a.h += (want - a.h) * Math.min(1, dt * 0.5);
         }
-        const moving = (a.route.length && a.wait <= 0) || (a.food && !a.eating) || (a.buddyT > 0 && a.buddyMoving);
+        const moving = a.venue && !a.food && !(a.buddyT > 0) ? !!a.vMoving : (a.route.length && a.wait <= 0) || (a.food && !a.eating) || (a.buddyT > 0 && a.buddyMoving);
         pp.set(a.pos.x, a.swim ? Math.max(a.h, ground + 0.6) + Math.sin(t * 0.9 + a.bob) * 0.25 : ground + (moving ? Math.abs(Math.sin(t * 5 + a.bob)) * 0.03 * a.size : 0), a.pos.z);
         e.set(a.swim ? Math.sin(t * 0.8 + a.bob) * 0.08 : 0, a.yaw, a.swim ? Math.sin(t * 1.1 + a.bob) * 0.1 : Math.sin(t * 5 + a.bob) * (moving ? 0.05 : 0), 'YXZ');
         q.setFromEuler(e);
@@ -575,7 +704,8 @@ export async function buildTownsfolk(scene, { mobile = false, onFoodArrive = nul
         m4.compose(pp, q, sc);
         a.y = pp.y;
         // 近くの子だけ、前から順につめて描く（個体差の色・模様も同じ順に）
-        a.shown = !viewer || vdist < (a.giant ? VIEW * 2 : VIEW);
+        a.shown = (!viewer || vdist < (a.giant ? VIEW * 2 : VIEW)) && !(a.inside && !a.food && !(a.buddyT > 0) && !a.hold);
+        a.shownLast = a.shown;
         if (a.shown) {
           const K = a.K;
           const i = K.shown++;

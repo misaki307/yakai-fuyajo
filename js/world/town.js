@@ -262,6 +262,59 @@ function collideAtHeight(pos, radius) {
   return hit;
 }
 
+// ---------- 中に入れる部品のビル（正面が開いた1階。D05 ライブハウスなど） ----------
+// streetscape.js が置き場所を決め、main.js が openRooms で開ける（2026-12-16 ユーザー指示「入れるようにして」）
+// R：{ x, z, ux, uz（ビルの横の向き）, x0, x1, z0, z1（開けるところ。ビルの中の座標。+z が正面）, face（上の階の壁）, front（ひさしの先）, ceil（1階の天井）, canopy（ひさしの上）, top（屋根） }
+export const ROOMS = [];
+const roomLocal = (R, x, z) => {
+  const dx = x - R.x;
+  const dz = z - R.z;
+  return { lx: dx * R.ux + dz * R.uz, lz: -dx * R.uz + dz * R.ux };
+};
+export function openRooms(list) {
+  if (!list?.length) return;
+  for (const R of list) {
+    ROOMS.push(R);
+    const rad = Math.hypot(Math.max(-R.x0, R.x1), Math.max(-R.z0, R.z1)) + 1;
+    for (let j = Math.floor(R.z - rad - GRID.z0); j <= Math.floor(R.z + rad - GRID.z0); j++) {
+      for (let i = Math.floor(R.x - rad - GRID.x0); i <= Math.floor(R.x + rad - GRID.x0); i++) {
+        if (i < 0 || j < 0 || i >= GW || j >= GH) continue;
+        const { lx, lz } = roomLocal(R, GRID.x0 + i + 0.5, GRID.z0 + j + 0.5);
+        if (lx > R.x0 && lx < R.x1 && lz > R.z0 && lz < R.z1) HEIGHT[j * GW + i] = 0;
+      }
+    }
+  }
+  computeDist();
+}
+// (x, z) が中に入れるビルの、屋根の下か（{ R, lx, lz }。ちがえば null）
+export function roomAt(x, z) {
+  for (const R of ROOMS) {
+    if (Math.abs(x - R.x) > 12 || Math.abs(z - R.z) > 12) continue;
+    const { lx, lz } = roomLocal(R, x, z);
+    if (lx > R.x0 - 0.6 && lx < R.x1 + 0.6 && lz > R.z0 - 0.6 && lz < R.front) return { R, lx, lz };
+  }
+  return null;
+}
+// 中に入れるビルの、1階の天井より上・屋根より下（上の階の壁の中）へは、横から入れない：正面へ押し出す
+function collideRooms(pos, radius) {
+  const H = roomAt(pos.x, pos.z);
+  if (!H) return false;
+  const { R, lx, lz } = H;
+  if (pos.y <= R.ceil + 0.2 || pos.y >= R.top + 0.4 || lz >= R.face + radius) return false;
+  const nz = R.face + radius;
+  pos.x = R.x + lx * R.ux - nz * R.uz;
+  pos.z = R.z + lx * R.uz + nz * R.ux;
+  return true;
+}
+// 中に入れるビルの中で、浮かべる高さの範囲（ちがえば null）。y：今の高さ
+export function roomRange(x, z, y, lo) {
+  const H = roomAt(x, z);
+  if (!H) return null;
+  const { R, lz } = H;
+  if (y == null || y < R.ceil) return [lo, Math.max(lo + 0.2, R.ceil - 0.6)]; // 1階の中：天井まで
+  return [lz < R.face ? R.top + 0.6 : R.canopy + 0.6, null]; // 屋根・ひさしの上：沈まない
+}
+
 export function collide(pos, radius = 0.6) {
   let hit = false;
   const R = radius + 0.5; // 距離はマスの中心から測っているので、壁の位置ぶん足す
@@ -292,6 +345,7 @@ export function collide(pos, radius = 0.6) {
       pos.z += gz * push;
     }
   }
+  if (ROOMS.length && collideRooms(pos, radius)) hit = true;
   pos.x = clamp(pos.x, BOUNDS.xMin, BOUNDS.xMax);
   pos.z = clamp(pos.z, BOUNDS.zMin, BOUNDS.zMax);
   return hit;
@@ -505,6 +559,27 @@ export function randomRoadPoint(d, rand = Math.random) {
 export function randomTownPoint(rand = Math.random) {
   const d = DISTRICTS[Math.floor(rand() * DISTRICTS.length)];
   return randomRoadPoint(d, rand);
+}
+
+// 広々した空き地（建物から min m 以上離れた、ひらけた海底）の点を、gap m おきに。生き物のすみか（wildlife.js）・エビ（sealife.js）を置く
+// 2026-12-16「広々した場所が何箇所かあるから生き物何匹かいるように」
+let wideCache = null;
+export function openGrounds(min = 8, gap = 22, max = 26) {
+  const key = `${min},${gap},${max}`;
+  if (wideCache?.key === key) return wideCache.list;
+  const cand = [];
+  for (let z = BOUNDS.zMin + 4; z < BOUNDS.zMax - 4; z += 4) {
+    for (let x = BOUNDS.xMin + 4; x < BOUNDS.xMax - 4; x += 4) {
+      if (heightAt(x, z) !== 0 || isInPlaza(x, z) || inEmbed(x, z, 4)) continue;
+      const d = distAt(x, z);
+      if (d >= min && d <= max) cand.push({ x, z, d }); // 街の外（建物から遠すぎる丘）は入れない
+    }
+  }
+  cand.sort((a, b) => b.d - a.d); // ひらけた所から
+  const list = [];
+  for (const c of cand) if (!list.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < gap)) list.push(c);
+  wideCache = { key, list };
+  return list;
 }
 
 // 入口（歌舞伎海底一番街のアーチ）とスタート地点：靖国通りから北へ入る通り

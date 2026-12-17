@@ -14,7 +14,7 @@
 // =============================================================
 import * as THREE from 'three';
 import * as TOWN from './town.js';
-import { embedAt } from './stage.js';
+import { embedAt, STAGE } from './stage.js';
 import { loadGLTF } from './glbCache.js';
 import { toRetroMaterial } from '../creatures/creature.js';
 import { rng } from './textures.js';
@@ -22,6 +22,8 @@ import { BUDDY, BUDDY_TIME, BUDDY_CALL, newSeat, seatPos, catchUp, notify, lostB
 
 // kind：cruise（道にそって回遊）/ hover（海底の少し上でただよう）/ crawl（海底をはう）
 // homes / groups：[PC, スマホ] の数。n：1か所（1群れ）の数 [最小, 最大]。near：自分の近くにいる群れの数
+// 2026-12-16「広々した場所に生き物を何匹か・ヤドカリやその他の生き物が全然いない、いろんなとこに配置して」→ すみかの数を約 2 倍に。
+//   さらに、広々した空き地（TOWN.openGrounds）ごとに、2種類のすみか（近所。NEIGHBORS の重みで選ぶ）
 export const SPECIES = [
   { id: 'whale', name: 'ザトウクジラ', kind: 'cruise', size: 9, groups: [2, 1], n: [1, 1], y: [16, 26], speed: 2.4, view: 190, giant: true },
   { id: 'tuna', name: 'マグロ', kind: 'cruise', size: 2.0, groups: [3, 2], n: [4, 6], y: [4, 10], speed: 4.6, near: 1, view: 120 },
@@ -29,14 +31,46 @@ export const SPECIES = [
   { id: 'turtle', name: 'ウミガメ', kind: 'cruise', size: 1.4, groups: [3, 2], n: [1, 2], y: [3, 9], speed: 1.8, near: 1, view: 110 },
   { id: 'coelacanth', name: 'シーラカンス', kind: 'cruise', size: 1.8, groups: [2, 1], n: [1, 1], y: [1.2, 2.5], speed: 1.2, view: 100 },
   { id: 'otter', name: 'ラッコ', kind: 'kelp', size: 1.3, homes: [7, 3], n: [1, 3], speed: 0.4, view: 110, loop: true, swimModel: 'otter_swim' }, // 泳ぐときはうつぶせの形（tools/otter_swim_to_glb.py）
-  { id: 'cuttlefish', name: 'コウイカ', kind: 'hover', size: 0.75, homes: [2, 1], n: [3, 4], y: [1, 3.5], speed: 0.9, view: 75 },
-  { id: 'seahorse', name: 'タツノオトシゴ', kind: 'hover', size: 0.5, homes: [3, 2], n: [2, 2], y: [0.6, 2], speed: 0.3, view: 60, upright: true },
-  { id: 'nautilus', name: 'オウムガイ', kind: 'hover', size: 0.55, homes: [3, 1], n: [1, 3], y: [0.8, 3], speed: 0.5, view: 65 },
-  { id: 'octopus', name: 'タコ', kind: 'crawl', size: 1.2, homes: [3, 2], n: [1, 1], speed: 0.45, view: 70 },
-  { id: 'hermit', name: 'ヤドカリ', kind: 'crawl', size: 0.6, homes: [3, 2], n: [3, 4], speed: 0.35, view: 60 },
-  { id: 'fiddler', name: 'シオマネキ', kind: 'crawl', size: 0.5, homes: [3, 2], n: [4, 6], speed: 0.5, view: 55 },
-  { id: 'mantis', name: 'シャコ', kind: 'crawl', size: 0.6, homes: [3, 1], n: [1, 1], speed: 0.7, view: 55 },
-  { id: 'nudibranch', name: 'ウミウシ', kind: 'crawl', size: 0.45, homes: [3, 2], n: [3, 4], speed: 0.12, view: 50 },
+  { id: 'cuttlefish', name: 'コウイカ', kind: 'hover', size: 0.75, homes: [3, 2], n: [3, 4], y: [1, 3.5], speed: 0.9, view: 75 },
+  { id: 'seahorse', name: 'タツノオトシゴ', kind: 'hover', size: 0.5, homes: [4, 2], n: [2, 2], y: [0.6, 2], speed: 0.3, view: 60, upright: true },
+  { id: 'nautilus', name: 'オウムガイ', kind: 'hover', size: 0.55, homes: [3, 2], n: [1, 3], y: [0.8, 3], speed: 0.5, view: 65 },
+  { id: 'octopus', name: 'タコ', kind: 'crawl', size: 1.2, homes: [4, 2], n: [1, 1], speed: 0.45, view: 70 },
+  { id: 'hermit', name: 'ヤドカリ', kind: 'crawl', size: 0.6, homes: [7, 3], n: [3, 4], speed: 0.35, view: 60 },
+  { id: 'fiddler', name: 'シオマネキ', kind: 'crawl', size: 0.5, homes: [5, 3], n: [4, 6], speed: 0.5, view: 55 },
+  { id: 'mantis', name: 'シャコ', kind: 'crawl', size: 0.6, homes: [4, 2], n: [1, 1], speed: 0.7, view: 55 },
+  { id: 'nudibranch', name: 'ウミウシ', kind: 'crawl', size: 0.45, homes: [5, 3], n: [3, 4], speed: 0.12, view: 50 },
+  // 2026-12-18「（海の生き物 30 種の .blend の）シーラカンスとか、今このゲームで見つからない子を追加」「小魚・エビ・小さい子をもっと泳がせて。大きい魚は今のまま」
+  //  → tools/sea_life_to_glb.py で書き出した 23 種（ゲームにもういる種類は書き出していない）。小さい子は少し大きめ（見つけやすく）・数を多めに
+  { id: 'coela', name: 'シーラカンス', kind: 'cruise', size: 1.7, groups: [5, 2], n: [1, 2], y: [1.5, 4], speed: 1.0, near: 2, view: 100 },
+  { id: 'whitetip', name: 'ヨゴレ', kind: 'cruise', size: 2.6, groups: [2, 1], n: [1, 1], y: [9, 16], speed: 3.0, view: 140 },
+  { id: 'marlin', name: 'カジキ', kind: 'cruise', size: 2.8, groups: [2, 1], n: [1, 2], y: [7, 14], speed: 4.4, view: 140 },
+  { id: 'eagle_ray', name: 'マダラトビエイ', kind: 'cruise', size: 2.0, groups: [3, 2], n: [1, 3], y: [4, 10], speed: 1.8, near: 1, view: 120 },
+  { id: 'sunfish', name: 'マンボウ', kind: 'cruise', size: 2.2, groups: [2, 1], n: [1, 1], y: [6, 12], speed: 0.8, view: 120 },
+  { id: 'barracuda', name: 'オニカマス', kind: 'cruise', size: 1.3, groups: [3, 2], n: [5, 8], y: [3, 8], speed: 3.0, near: 1, view: 110 },
+  { id: 'pilot', name: 'ブリモドキ', kind: 'cruise', size: 0.5, groups: [5, 3], n: [6, 9], y: [2, 6], speed: 2.2, near: 2, view: 80 },
+  { id: 'clown', name: 'カクレクマノミ', kind: 'hover', size: 0.34, homes: [12, 6], n: [3, 5], y: [0.6, 2.2], speed: 0.5, view: 55 },
+  { id: 'tang', name: 'ナンヨウハギ', kind: 'hover', size: 0.42, homes: [9, 4], n: [3, 5], y: [0.8, 2.8], speed: 0.6, view: 60 },
+  { id: 'butterfly', name: 'チョウチョウウオ', kind: 'hover', size: 0.36, homes: [9, 4], n: [2, 4], y: [0.8, 2.6], speed: 0.5, view: 55 },
+  { id: 'boxfish', name: 'ハコフグ', kind: 'hover', size: 0.36, homes: [6, 3], n: [1, 3], y: [0.6, 2], speed: 0.35, view: 55 },
+  { id: 'goldfish', name: 'キンギョ', kind: 'hover', size: 0.32, homes: [4, 2], n: [2, 4], y: [0.6, 2], speed: 0.4, view: 50 },
+  { id: 'parrot', name: 'ブダイ', kind: 'hover', size: 0.6, homes: [6, 3], n: [1, 3], y: [0.8, 3], speed: 0.6, view: 65 },
+  { id: 'dancer', name: 'ミカドウミウシ', kind: 'hover', size: 0.45, homes: [4, 2], n: [1, 2], y: [0.5, 1.6], speed: 0.25, view: 55 },
+  { id: 'blue_octo', name: 'ヒョウモンダコ', kind: 'crawl', size: 0.38, homes: [5, 3], n: [1, 1], speed: 0.3, view: 50 },
+  { id: 'nudi_blue', name: 'アオウミウシ', kind: 'crawl', size: 0.32, homes: [6, 3], n: [2, 3], speed: 0.1, view: 45 },
+  { id: 'nudi_orange', name: 'オレンジウミウシ', kind: 'crawl', size: 0.32, homes: [6, 3], n: [2, 3], speed: 0.1, view: 45 },
+  { id: 'nudi_mint', name: 'ミントウミウシ', kind: 'crawl', size: 0.32, homes: [6, 3], n: [2, 3], speed: 0.1, view: 45 },
+  { id: 'red_crab', name: 'アカガニ', kind: 'crawl', size: 0.42, homes: [8, 4], n: [2, 4], speed: 0.45, view: 50 },
+  { id: 'lobster', name: 'イセエビ', kind: 'crawl', size: 0.6, homes: [5, 3], n: [1, 2], speed: 0.35, view: 55 },
+  { id: 'shrimp', name: 'エビ', kind: 'crawl', size: 0.32, homes: [12, 6], n: [4, 7], speed: 0.4, view: 45 },
+  { id: 'peacock', name: 'モンハナシャコ', kind: 'crawl', size: 0.38, homes: [5, 3], n: [1, 1], speed: 0.6, view: 50 },
+  { id: 'bee_shrimp', name: 'ビーシュリンプ', kind: 'crawl', size: 0.28, homes: [8, 4], n: [4, 7], speed: 0.35, view: 45 },
+];
+// 決まった場所に住む子（embed：stage.js のシーンの id、x・z：シーンの中の座標、n：数、r：動きまわる広さ）
+// 2026-12-17「（夜海公園に）タツノオトシゴ置いて」：入口の小道のあたりと、すべり台・ブランコのまわり
+const FIXED = [
+  { id: 'seahorse', embed: 'kpark', x: 0, z: -2.5, n: 3, r: 2.5 },
+  { id: 'seahorse', embed: 'kpark', x: -4, z: -8, n: 2, r: 2 },
+  { id: 'seahorse', embed: 'kpark', x: 4.5, z: -7, n: 2, r: 2 },
 ];
 const NOTICE = { cruise: 32, hover: 22, crawl: 14, kelp: 26 };
 const KELP_MIN = 10; // ラッコが浮かぶ林の高さ（てっぺん）の下限 m // エサに気づく距離
@@ -114,6 +148,97 @@ export function buildWildlife(scene, { mobile = false, seabed = null } = {}) {
   }
 
   // ---------- 置く ----------
+  // すみかを 1 つ作る（hover / crawl）。nMax：1 か所の数の上限
+  function addHome(sp, x, z, nMax = 99, nFix = 0, rad = 0) {
+    const H = { sp, x, z, r: rad || (sp.kind === 'crawl' ? rand(1.5, 3) : rand(2.5, 4.5)), members: [] };
+    const n = nFix || Math.min(nMax, sp.n[0] + Math.floor(r() * (sp.n[1] - sp.n[0] + 1)));
+    for (let k = 0; k < n; k++) {
+      const an = r() * 6.28, s = Math.sqrt(r()) * H.r;
+      const px = x + Math.cos(an) * s, pz = z + Math.sin(an) * s;
+      const a = addAnimal(sp, px, groundY(px, pz) + (sp.kind === 'hover' ? rand(sp.y[0], sp.y[1]) : 0), pz);
+      a.H = H;
+      a.hy = sp.kind === 'hover' ? rand(sp.y[0], sp.y[1]) : 0;
+      H.members.push(a);
+    }
+    homes.push(H);
+  }
+  // 広々した空き地の「近所」：空き地ごとに 2 種類（重み。ヤドカリ・シオマネキ・ウミウシなど、はう子を多めに）
+  const NEIGHBORS = { hermit: 5, fiddler: 4, nudibranch: 4, octopus: 2, mantis: 2, seahorse: 2, cuttlefish: 2, nautilus: 2, clown: 4, tang: 3, butterfly: 3, boxfish: 2, parrot: 2, shrimp: 5, bee_shrimp: 4, red_crab: 4, lobster: 2, nudi_blue: 2, nudi_orange: 2, nudi_mint: 2, blue_octo: 1, peacock: 2, dancer: 1, goldfish: 1 };
+  function placeNeighbors() {
+    const wide = TOWN.openGrounds(8, 30).slice().sort(() => r() - 0.5).slice(0, mobile ? 35 : 120);
+    const pool = SPECIES.filter((sp) => NEIGHBORS[sp.id] && src[sp.id]);
+    const tot = pool.reduce((t, sp) => t + NEIGHBORS[sp.id], 0);
+    const pick = () => {
+      let k = r() * tot;
+      for (const sp of pool) if ((k -= NEIGHBORS[sp.id]) <= 0) return sp;
+      return pool[0];
+    };
+    let n = 0;
+    for (const w of wide) {
+      const used = new Set();
+      for (let h = 0; h < 2 && pool.length; h++) {
+        let sp = pick();
+        for (let t = 0; t < 6 && used.has(sp.id); t++) sp = pick();
+        used.add(sp.id);
+        for (let t = 0; t < 30; t++) {
+          const an = r() * 6.28, s = rand(1, Math.max(2, Math.min(8, w.d - 4)));
+          const x = w.x + Math.cos(an) * s, z = w.z + Math.sin(an) * s;
+          if (!openSpot(x, z, sp.kind === 'crawl' ? 3 : 4) || homes.some((q) => Math.hypot(q.x - x, q.z - z) < 4)) continue;
+          addHome(sp, x, z, 3);
+          n++;
+          break;
+        }
+      }
+    }
+    return n;
+  }
+  // 2026-12-17 ユーザー「エビやウミウシなどモブの生き物を、この広場や、いろんなエリアにいてほしい」
+  // → 空き地だけでなく、中央広場（案内所）・各エリアの広場・各エリアの通りのはし（歩道ぎわ）にも、はう子・ただよう子のすみかを置く
+  //   （openSpot は広場と案内所をよけるので、ここは別の判定：建物の外・シーンの外・壁から離れている）
+  const STREET_KIND = { hermit: 5, fiddler: 4, nudibranch: 5, mantis: 2, octopus: 1, seahorse: 2, cuttlefish: 1, nautilus: 1, clown: 5, tang: 3, butterfly: 3, boxfish: 2, shrimp: 6, bee_shrimp: 4, red_crab: 4, lobster: 2, nudi_blue: 2, nudi_orange: 2, nudi_mint: 2, peacock: 1, blue_octo: 1 };
+  function placeTownCritters() {
+    const pool = SPECIES.filter((sp) => STREET_KIND[sp.id] && src[sp.id]);
+    if (!pool.length) return 0;
+    const tot = pool.reduce((t, sp) => t + STREET_KIND[sp.id], 0);
+    const pick = () => {
+      let k = r() * tot;
+      for (const sp of pool) if ((k -= STREET_KIND[sp.id]) <= 0) return sp;
+      return pool[0];
+    };
+    const free = (x, z, wall) => TOWN.heightAt(x, z) === 0 && TOWN.distAt(x, z) > wall && !embedAt(x, z, 2) && !homes.some((q) => Math.hypot(q.x - x, q.z - z) < 3.5);
+    let n = 0;
+    // 1) 広場と案内所：まわりに 3〜4 か所（まん中の塔・目印はよける）
+    const centers = TOWN.PLAZAS.map((P) => ({ x: P.x, z: P.z, r0: 4, r1: P.size / 2 - 1.5 }));
+    if (TOWN.HUB.ready) centers.push({ x: TOWN.HUB.x, z: TOWN.HUB.z, r0: Math.min(4, TOWN.HUB.r * 0.5), r1: TOWN.HUB.r + 5 });
+    for (const C of centers) {
+      const want = mobile ? 2 : 4;
+      const used = new Set();
+      for (let h = 0, t = 0; h < want && t < 80; t++) {
+        let sp = pick();
+        if (used.has(sp.id) && t < 40) continue;
+        const an = r() * 6.28, s = rand(C.r0, C.r1);
+        const x = C.x + Math.cos(an) * s, z = C.z + Math.sin(an) * s;
+        if (!free(x, z, 2.5)) continue;
+        used.add(sp.id);
+        addHome(sp, x, z, 3, 0, rand(1.2, 2));
+        h++;
+        n++;
+      }
+    }
+    // 2) エリアごとの通り：歩道ぎわ（建物から 2.5〜9m）に、1 エリア 6 か所（スマホ 3）
+    for (const d of TOWN.DISTRICTS) {
+      const want = mobile ? 5 : 12;
+      for (let h = 0, t = 0; h < want && t < 300; t++) {
+        const p = TOWN.randomRoadPoint(d, r);
+        const dd = TOWN.distAt(p.x, p.z);
+        if (dd < 2.5 || dd > 9 || !free(p.x, p.z, 2.2) || TOWN.inEmbed(p.x, p.z, 2)) continue;
+        addHome(pick(), p.x, p.z, 3, 0, Math.min(dd - 1.2, rand(1.2, 2.2)));
+        h++;
+        n++;
+      }
+    }
+    return n;
+  }
   function place() {
     for (const sp of SPECIES) {
       if (!src[sp.id]) continue;
@@ -162,7 +287,7 @@ export function buildWildlife(scene, { mobile = false, seabed = null } = {}) {
         }
         continue;
       }
-      // hover / crawl：ひらけた海底の「すみか」（1つはスタート地点の近く）
+      // hover / crawl：ひらけた海底の「すみか」（1つはスタート地点の近く。半分くらいは広々した空き地）
       for (let c = 0; c < sp.homes[M]; c++) {
         let x = 0, z = 0, ok = false;
         for (let t = 0; t < 200 && !ok; t++) {
@@ -178,20 +303,20 @@ export function buildWildlife(scene, { mobile = false, seabed = null } = {}) {
           ok = openSpot(x, z, sp.kind === 'crawl' ? 3 : 4) && !homes.some((h) => Math.hypot(h.x - x, h.z - z) < 6);
         }
         if (!ok) continue;
-        const H = { sp, x, z, r: sp.kind === 'crawl' ? rand(1.5, 3) : rand(2.5, 4.5), members: [] };
-        const n = sp.n[0] + Math.floor(r() * (sp.n[1] - sp.n[0] + 1));
-        for (let k = 0; k < n; k++) {
-          const an = r() * 6.28, s = Math.sqrt(r()) * H.r;
-          const px = x + Math.cos(an) * s, pz = z + Math.sin(an) * s;
-          const a = addAnimal(sp, px, groundY(px, pz) + (sp.kind === 'hover' ? rand(sp.y[0], sp.y[1]) : 0), pz);
-          a.H = H;
-          a.hy = sp.kind === 'hover' ? rand(sp.y[0], sp.y[1]) : 0;
-          H.members.push(a);
-        }
-        homes.push(H);
+        addHome(sp, x, z);
       }
     }
-    console.info(`[wildlife] 回遊 ${groups.length}・すみか ${homes.length}、ぜんぶで ${all.length} ひき`);
+    const nb = placeNeighbors();
+    const nt = placeTownCritters();
+    // 決まった場所のすみか（シーンの中の座標）
+    for (const F of FIXED) {
+      const sp = SPECIES.find((q) => q.id === F.id);
+      const E = STAGE.embeds?.[F.embed];
+      if (!sp || !src[sp.id] || !E) continue;
+      const w = E.view.world(F.x, F.z);
+      addHome(sp, w.x, w.z, 99, F.n, F.r);
+    }
+    console.info(`[wildlife] 回遊 ${groups.length}・すみか ${homes.length}（うち広い空き地 ${nb}・広場と通り ${nt}）、ぜんぶで ${all.length} ひき`);
   }
 
   // ---------- 読みこみ（裏で） ----------

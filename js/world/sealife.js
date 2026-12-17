@@ -298,8 +298,8 @@ export async function buildSeaLife(scene, { mobile = false, reefSpots = [] } = {
   const SHRIMP = ['shrimp_red', 'shrimp_blue', 'shrimp_yellow', 'shrimp_panda'];
   const fishLists = {};
   const crawlLists = {};
-  const fishMax = mobile ? 140 : 320; // 群生地の小魚（通りの群れは別）
-  const shrimpMax = mobile ? 120 : 300;
+  const fishMax = mobile ? 220 : 560; // 2026-12-18「小魚やエビをもっと」→ 約1.7倍 // 群生地の小魚（通りの群れは別）
+  const shrimpMax = mobile ? 200 : 520;
   let nf = 0;
   let ns = 0;
   const spots = [...reefSpots].sort(() => r() - 0.5);
@@ -323,7 +323,7 @@ export async function buildSeaLife(scene, { mobile = false, reefSpots = [] } = {
   // 1つの群れの子は、同じ向き・同じくらいの速さで、少しずつずれて回る（群れに見えるように）
   const ALL_FISH = ['clownfish', 'gold_surgeon', 'neon_wrasse', 'blue_tang', 'yellow_boxfish'];
   const GENRE_OF = { roji: 'roji', kyaba: 'kanraku', host: 'kanraku', snack: 'kanraku', dj: 'ongaku', konbini: 'life', jutaku: 'life', taxi: 'odori', highway: 'odori' };
-  const schools = mobile ? 80 : 200;
+  const schools = mobile ? 130 : 340;
   let nStreet = 0;
   for (let q = 0; q < schools; q++) {
     // 6割はエリアの中の道、4割は街じゅうのどこか（エリアの中心から外れた通り・スタート地点のまわりにも）
@@ -356,6 +356,44 @@ export async function buildSeaLife(scene, { mobile = false, reefSpots = [] } = {
     }
   }
   nf += nStreet;
+  // 通り・広々した空き地の海底を歩くエビ（群生地は街のはしに多く、街の中ではエビがほとんど見えなかった。2026-12-16「エビとかが全然いない」）
+  // 道ばた（建物の近くの、ひらけたところ）に小さな群れ、広い空き地には多めに。少し大きめ（体長 35〜45cm）にして、見つけやすく
+  let nsStreet = 0;
+  const shrimpAt = (x, z, n, spread) => {
+    for (let i = 0; i < n; i++, nsStreet++) {
+      const key = SHRIMP[Math.floor(r() * SHRIMP.length)];
+      const sx = x + rand(-spread, spread);
+      const sz = z + rand(-spread, spread);
+      if (TOWN.distAt(sx, sz) < 1.6) continue;
+      (crawlLists[key] ||= []).push({ x: sx, y: (TOWN.isInPlaza(sx, sz) ? 0.25 : TOWN.seabedY(sx, sz)) + 0.03, z: sz, k: rand(3.2, 4.1), rad: rand(0.2, 1.1), w: (r() < 0.5 ? -1 : 1) * rand(0.08, 0.22), ph: r() * 6.28, bob: 0 });
+    }
+  };
+  const streetShrimp = mobile ? 80 : 240;
+  for (let q = 0, t = 0; q < streetShrimp && t < streetShrimp * 20; t++) {
+    const x = rand(B.xMin + 20, B.xMax - 20);
+    const z = rand(B.zMin + 20, B.zMax - 20);
+    const dd0 = TOWN.distAt(x, z);
+    if (dd0 < 2.2 || dd0 > 14 || TOWN.heightAt(x, z) || TOWN.inEmbed(x, z, 2) || TOWN.isInPlaza(x, z)) continue;
+    shrimpAt(x, z, 2 + Math.floor(r() * 4), 0.8);
+    q++;
+  }
+  // 2026-12-17「広場や、いろんなエリアに」→ 各エリアの広場と中央広場（案内所）にも、エビの小さな群れ（広場の床は一段高い 0.25m）
+  for (const C of [...TOWN.PLAZAS.map((P) => ({ x: P.x, z: P.z, r: P.size / 2 - 2 })), ...(TOWN.HUB.ready ? [{ x: TOWN.HUB.x, z: TOWN.HUB.z, r: TOWN.HUB.r + 4 }] : [])]) {
+    for (let g = 0; g < (mobile ? 3 : 7); g++) {
+      const an = r() * 6.28, s = rand(3.5, Math.max(4, C.r));
+      const x = C.x + Math.cos(an) * s, z = C.z + Math.sin(an) * s;
+      if (TOWN.heightAt(x, z) || TOWN.distAt(x, z) < 2 || TOWN.inEmbed(x, z, 2)) continue;
+      shrimpAt(x, z, 3 + Math.floor(r() * 4), 1);
+    }
+  }
+  const grounds = TOWN.openGrounds(8, 22);
+  for (const w of mobile ? grounds.filter((_, i) => i % 3 === 0) : grounds) {
+    for (let g = 0; g < (mobile ? 1 : 2); g++) shrimpAt(w.x + rand(-6, 6), w.z + rand(-6, 6), 3 + Math.floor(r() * 4), 1.2);
+    const mx = w.x + rand(-4, 4);
+    const mz = w.z + rand(-4, 4);
+    if (r() < 0.6) (crawlLists.mantis_shrimp ||= []).push({ x: mx, y: TOWN.seabedY(mx, mz) + 0.05, z: mz, k: rand(2.2, 2.8), rad: rand(0.2, 0.6), w: rand(0.05, 0.12), ph: r() * 6.28, bob: 0 });
+  }
+  ns += nsStreet;
   // オウムガイ（群生地の上をゆっくり）とシャコ（岩のそば）を少し
   for (const sp of spots.slice(0, mobile ? 6 : 14)) {
     (fishLists.nautilus ||= []).push({ x: sp.x, y: sp.y + rand(1.5, 3.5), z: sp.z, k: rand(2.4, 3.0), rad: rand(1, 3), w: rand(0.08, 0.15), ph: r() * 6.28, bob: 0.3 });
