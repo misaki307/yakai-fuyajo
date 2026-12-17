@@ -1,6 +1,6 @@
 // =============================================================
-//  街の設計図（実在の歌舞伎町）
-//  models/kabukicho/ の地図データ（tools/kabukicho_build.py で STL から作る）を読む。
+//  街の設計図（夜海不夜城のもとにした実在の街）
+//  models/town/ の地図データ（tools/town_build.py で STL から作る）を読む。
 //  見た目（city.js）・当たり判定（controls.js）・生き物の道順（creature.js）・
 //  ミニマップ（minimap.js）が、みんなこの設計図を見て動く。
 //
@@ -13,7 +13,7 @@
 // =============================================================
 import { AREAS } from '../data/areas.js';
 
-const BASE = new URL('../../models/kabukicho/', import.meta.url);
+const BASE = new URL('../../models/town/', import.meta.url);
 const [META, HEIGHT_BUF, MESH_BUF] = await Promise.all([
   fetch(new URL('town.json', BASE)).then((r) => r.json()),
   fetch(new URL('height.bin', BASE)).then((r) => r.arrayBuffer()),
@@ -582,7 +582,7 @@ export function openGrounds(min = 8, gap = 22, max = 26) {
   return list;
 }
 
-// 入口（歌舞伎海底一番街のアーチ）とスタート地点：靖国通りから北へ入る通り
+// 入口（夜海不夜城の入口のアーチ）とスタート地点：靖国通りから北へ入る通り
 export const ENTRANCE = { x: -62, z: 128 };
 export const START = { x: -64, y: 3.4, z: 150 };
 

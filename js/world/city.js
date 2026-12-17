@@ -166,7 +166,7 @@ export function buildCity(scene, { mobile = false, assetsTown = false, signs = t
         img.data[p + 3] = a;
       }
     }
-    // ---------- 道路の白線・横断歩道・センターライン（実際の歌舞伎町の道にあわせて描く） ----------
+    // ---------- 道路の白線・横断歩道・センターライン（もとにした実在の街の道にあわせて描く） ----------
     const ivory = [232, 226, 196];
     const ochre = [214, 160, 70];
     const plot = (x, z, rgb) => {
@@ -505,7 +505,7 @@ export function buildCity(scene, { mobile = false, assetsTown = false, signs = t
     }
   }
 
-  // ---------- 入口のアーチ（歌舞伎町一番街の、海底版）。部品の街では、部品のゲートを使う ----------
+  // ---------- 入口のアーチ（実在の歓楽街の入口アーチの、海底版）。部品の街では、部品のゲートを使う ----------
   if (!assetsTown) {
     const { x, z } = ENTRANCE;
     // 道の幅を測る（左右の建物まで）
