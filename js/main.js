@@ -46,11 +46,13 @@ import { SaveData } from './game/save.js';
 import { Input, CameraRig, bindMovePad } from './game/controls.js';
 import { Diver } from './game/diver.js';
 import { Hud, toggleFullscreen } from './ui/hud.js';
+import { setupPhoneLayout, enterLandscape } from './ui/phoneLayout.js';
 import { ControlsGuide } from './ui/guide.js';
 
 const params = new URLSearchParams(location.search);
 const KIOSK = params.has('kiosk');
 const TOUCH = matchMedia('(pointer: coarse)').matches;
+setupPhoneLayout(TOUCH); // スマホは横画面用に並べかえる・縦なら「横にしてね」（js/ui/phoneLayout.js）
 const IDLE_TO_DEMO = KIOSK ? 40 : 75; // 何秒さわらないと自動観察になるか
 const NIGHT_SECONDS = 30 * 60; // 0:00→5:00 を現実の何秒で進めるか
 let hour = params.has('time') ? Math.min(4.99, Math.max(0, parseFloat(params.get('time')) || 0)) : 1.5;
@@ -1387,6 +1389,7 @@ function start() {
   ambience.start(); // 環境音（ボタンを押したときにしか音を出せないので、ここで）
   if (started) return;
   started = true;
+  if (TOUCH) enterLandscape(); // スマホ（Android など）：全画面にして横に固定
   stopDemo();
   hud.start();
   hud.setExploreVisible(true);

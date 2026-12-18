@@ -6,7 +6,7 @@ import { genresWithFacilities, GENRE_LIST, genreOfArea } from '../world/landmark
 import { createToolbar, makeButton, icon } from './yk-buttons.mjs';
 import { RESIDENTS } from '../data/residents.js';
 
-import { TownMap } from './minimap.js';
+import { TownMap, MAP_ASPECT } from './minimap.js';
 import { YakaiNeonUI } from './neon.js';
 
 // ネオンUIの画像（assets/yakai-ui/）：生き物の種類 → イラスト、施設 → 背景
@@ -122,7 +122,7 @@ export class Hud {
     // 右上のミニマップ（クリックでエリアマップ）と、エリアマップの大きな地図（クリックでそのエリアへ）
     this.minimap = new TownMap($('minimap'), { radar: true });
     this.bigmap = new TownMap($('map-big'), { labels: true });
-    const fitMini = () => this.minimap.resize(innerWidth <= 640 ? 104 : 150);
+    const fitMini = () => this.minimap.resize(document.body.classList.contains('phone-land') ? 88 : innerWidth <= 640 ? 104 : 150); // スマホの横画面は小さく
     fitMini();
     addEventListener('resize', fitMini);
     // フォントが後から読めたら地名を描き直す
@@ -414,7 +414,10 @@ export class Hud {
   openMap(currentId, counts, facCounts = {}, mode = 'map') {
     $('map-modal').classList.remove('hidden');
     requestAnimationFrame(() => (mode === 'list' ? $('map-list') : $('map-big')).scrollIntoView({ block: 'start' }));
-    this.bigmap.resize(Math.min(768, $('map-modal').querySelector('.modal-box').clientWidth - 32));
+    const box = $('map-modal').querySelector('.modal-box');
+    // スマホの横画面：地図は左に、画面の高さいっぱいで（右に行き先の一覧。css/phone-land.css）
+    if (document.body.classList.contains('phone-land')) this.bigmap.resize(Math.round(Math.min(box.clientWidth * 0.56, (innerHeight - 28) * MAP_ASPECT)));
+    else this.bigmap.resize(Math.min(768, box.clientWidth - 32));
     // 地図の下：行き先（ネオンUI）。カードを選んで「ワープ」ですぐ行く。地図のお店を押すと、今までどおり光る道で案内
     const destinations = genresWithFacilities().flatMap(({ genre, facilities }) =>
       facilities.map((f) => {
