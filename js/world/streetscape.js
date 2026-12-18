@@ -2762,7 +2762,13 @@ function boardAtlas() {
 function measureModel(node) {
   node.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
-  const tris = [];
+  // 三角形の頂点（先に数えて、ちょうどの大きさの配列に入れる：読みこみ中のメモリのむだを減らす）
+  let nTri = 0;
+  node.traverse((o) => {
+    if (o.isMesh) nTri += Math.floor((o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3);
+  });
+  const tris = new Float64Array(nTri * 9);
+  let tp = 0;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const box = new THREE.Box3();
   node.traverse((o) => {
@@ -2771,12 +2777,14 @@ function measureModel(node) {
     const pos = o.geometry.attributes.position;
     const idx = o.geometry.index;
     const n = idx ? idx.count : pos.count;
-    for (let i = 0; i < n; i += 3) {
+    for (let i = 0; i + 2 < n; i += 3) {
       const i0 = idx ? idx.getX(i) : i, i1 = idx ? idx.getX(i + 1) : i + 1, i2 = idx ? idx.getX(i + 2) : i + 2;
       a.fromBufferAttribute(pos, i0).applyMatrix4(m);
       b.fromBufferAttribute(pos, i1).applyMatrix4(m);
       c.fromBufferAttribute(pos, i2).applyMatrix4(m);
-      tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      tris[tp++] = a.x; tris[tp++] = a.y; tris[tp++] = a.z;
+      tris[tp++] = b.x; tris[tp++] = b.y; tris[tp++] = b.z;
+      tris[tp++] = c.x; tris[tp++] = c.y; tris[tp++] = c.z;
       box.expandByPoint(a).expandByPoint(b).expandByPoint(c);
     }
   });
@@ -2813,10 +2821,13 @@ function measureModel(node) {
   };
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nn = new THREE.Vector3();
   for (let t = 0; t < tris.length; t += 9) {
-    const [x0, y0, z0, x1, y1, z1, x2, y2, z2] = tris.slice(t, t + 9);
+    const x0 = tris[t], y0 = tris[t + 1], z0 = tris[t + 2], x1 = tris[t + 3], y1 = tris[t + 4], z1 = tris[t + 5], x2 = tris[t + 6], y2 = tris[t + 7], z2 = tris[t + 8];
     if (Math.max(y0, y1, y2) >= 0.6) { // 地面の床板・段は見ない
       const ylo = Math.min(y0, y1, y2), yhi = Math.max(y0, y1, y2);
-      for (const [ax, az, bx, bz] of [[x0, z0, x1, z1], [x1, z1, x2, z2], [x2, z2, x0, z0]]) {
+      // 3つの辺（1辺ごとに配列を作らない：読みこみ中のメモリのむだを減らす）
+      for (let e = 0; e < 3; e++) {
+        const ax = e === 0 ? x0 : e === 1 ? x1 : x2, az = e === 0 ? z0 : e === 1 ? z1 : z2;
+        const bx = e === 0 ? x1 : e === 1 ? x2 : x0, bz = e === 0 ? z1 : e === 1 ? z2 : z0;
         const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (RC * 0.4)) + 1;
         for (let s = 0; s <= n; s++) footMark(ax + ((bx - ax) * s) / n, az + ((bz - az) * s) / n, ylo, yhi);
       }
@@ -2879,8 +2890,8 @@ function measureModel(node) {
     while (st.length) {
       const k = st.pop();
       const i = k % rnx, j = (k - i) / rnx;
-      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const ii = i + a, jj = j + b;
+      for (let q = 0; q < 4; q++) {
+        const ii = i + (q === 0 ? 1 : q === 1 ? -1 : 0), jj = j + (q === 2 ? 1 : q === 3 ? -1 : 0);
         if (ii < 0 || jj < 0 || ii >= rnx || jj >= rnz) continue;
         const kk = jj * rnx + ii;
         if (out[kk] || wallC(kk)) continue;

@@ -151,7 +151,8 @@ export function buildWildlife(scene, { mobile = false, seabed = null } = {}) {
   // すみかを 1 つ作る（hover / crawl）。nMax：1 か所の数の上限
   function addHome(sp, x, z, nMax = 99, nFix = 0, rad = 0) {
     const H = { sp, x, z, r: rad || (sp.kind === 'crawl' ? rand(1.5, 3) : rand(2.5, 4.5)), members: [] };
-    const n = nFix || Math.min(nMax, sp.n[0] + Math.floor(r() * (sp.n[1] - sp.n[0] + 1)));
+    let n = nFix || Math.min(nMax, sp.n[0] + Math.floor(r() * (sp.n[1] - sp.n[0] + 1)));
+    if (mobile) n = Math.ceil(n / 2); // スマホはメモリが少ないので半分（2026-12-19、iPhone で読みこみ中に落ちる）
     for (let k = 0; k < n; k++) {
       const an = r() * 6.28, s = Math.sqrt(r()) * H.r;
       const px = x + Math.cos(an) * s, pz = z + Math.sin(an) * s;
@@ -165,7 +166,7 @@ export function buildWildlife(scene, { mobile = false, seabed = null } = {}) {
   // 広々した空き地の「近所」：空き地ごとに 2 種類（重み。ヤドカリ・シオマネキ・ウミウシなど、はう子を多めに）
   const NEIGHBORS = { hermit: 5, fiddler: 4, nudibranch: 4, octopus: 2, mantis: 2, seahorse: 2, cuttlefish: 2, nautilus: 2, clown: 4, tang: 3, butterfly: 3, boxfish: 2, parrot: 2, shrimp: 5, bee_shrimp: 4, red_crab: 4, lobster: 2, nudi_blue: 2, nudi_orange: 2, nudi_mint: 2, blue_octo: 1, peacock: 2, dancer: 1, goldfish: 1 };
   function placeNeighbors() {
-    const wide = TOWN.openGrounds(8, 30).slice().sort(() => r() - 0.5).slice(0, mobile ? 35 : 120);
+    const wide = TOWN.openGrounds(8, 30).slice().sort(() => r() - 0.5).slice(0, mobile ? 15 : 120);
     const pool = SPECIES.filter((sp) => NEIGHBORS[sp.id] && src[sp.id]);
     const tot = pool.reduce((t, sp) => t + NEIGHBORS[sp.id], 0);
     const pick = () => {
@@ -211,7 +212,7 @@ export function buildWildlife(scene, { mobile = false, seabed = null } = {}) {
     const centers = TOWN.PLAZAS.map((P) => ({ x: P.x, z: P.z, r0: 4, r1: P.size / 2 - 1.5 }));
     if (TOWN.HUB.ready) centers.push({ x: TOWN.HUB.x, z: TOWN.HUB.z, r0: Math.min(4, TOWN.HUB.r * 0.5), r1: TOWN.HUB.r + 5 });
     for (const C of centers) {
-      const want = mobile ? 2 : 4;
+      const want = mobile ? 1 : 4;
       const used = new Set();
       for (let h = 0, t = 0; h < want && t < 80; t++) {
         let sp = pick();
@@ -227,7 +228,7 @@ export function buildWildlife(scene, { mobile = false, seabed = null } = {}) {
     }
     // 2) エリアごとの通り：歩道ぎわ（建物から 2.5〜9m）に、1 エリア 6 か所（スマホ 3）
     for (const d of TOWN.DISTRICTS) {
-      const want = mobile ? 5 : 12;
+      const want = mobile ? 3 : 12;
       for (let h = 0, t = 0; h < want && t < 300; t++) {
         const p = TOWN.randomRoadPoint(d, r);
         const dd = TOWN.distAt(p.x, p.z);
@@ -249,7 +250,8 @@ export function buildWildlife(scene, { mobile = false, seabed = null } = {}) {
           const p = TOWN.randomRoadPoint(d, r);
           const y0 = rand(sp.y[0], sp.y[1]);
           const G = { sp, pos: new THREE.Vector3(p.x, y0, p.z), route: [], speed: sp.speed * rand(0.85, 1.15), near, members: [], d, y: y0 };
-          const n = sp.n[0] + Math.floor(r() * (sp.n[1] - sp.n[0] + 1));
+          let n = sp.n[0] + Math.floor(r() * (sp.n[1] - sp.n[0] + 1));
+          if (mobile) n = Math.ceil(n / 2); // スマホは半分
           const spread = Math.min(4, sp.size * 1.4);
           for (let k = 0; k < n; k++) {
             const a = addAnimal(sp, G.pos.x, G.pos.y, G.pos.z);

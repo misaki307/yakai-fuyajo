@@ -68,6 +68,8 @@ async function loadStep(i, label) {
   if (!el.querySelector('.ld-bar')) el.innerHTML = '<div class="ld"><div class="ld-t">LOADING…</div><div class="ld-bar"><i></i></div><div class="ld-s"></div></div>';
   el.querySelector('.ld-bar i').style.width = `${Math.round((i / LOAD_STEPS) * 100)}%`;
   el.querySelector('.ld-s').textContent = `${label}（${i}/${LOAD_STEPS - 1}）`;
+  if (params.has('memlog')) fetch(`http://localhost:8790/step${i}`, { mode: 'no-cors' }).catch(() => {}); // 確かめ用：段階の時刻をサーバーの記録に残す
+  if (params.has('halt') && i >= +params.get('halt')) await new Promise(() => {}); // 確かめ用：その段階で止める（メモリの内訳を測る）
   // 画面に描かせてから続ける（裏のタブでは requestAnimationFrame が来ないので、時間でも進む）
   await Promise.race([new Promise((r) => requestAnimationFrame(() => r())), new Promise((r) => setTimeout(r, 60))]);
 }
@@ -1795,6 +1797,31 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 // スマホ：動かない街の形と絵は、画面へ送ったら手元の控えを捨てる（メモリ節約。lowmem.js）
+// 確かめ用：?blankAfter=秒 で、その秒数のあと空のページへ（メモリを測ったあと、開いたままにしない）
+if (params.has('blankAfter')) setTimeout(() => location.replace('about:blank'), (parseFloat(params.get('blankAfter')) || 60) * 1000);
+if (params.has('memlog')) {
+  fetch('http://localhost:8790/loaded', { mode: 'no-cors' }).catch(() => {});
+  // 確かめ用：絵の種類と大きさを記録に送る
+  setTimeout(() => {
+    const seen = new Set();
+    const hist = {};
+    const roots = [scene, ...Object.values(STAGE.locs).map((L) => L.group)];
+    for (const r of roots)
+      r.traverse((o) => {
+        for (const m of o.material ? [].concat(o.material) : [])
+          for (const k in m) {
+            const t = m[k];
+            if (!t?.isTexture || seen.has(t)) continue;
+            seen.add(t);
+            const im = t.image;
+            const key = `${im?.constructor?.name} ${Math.max(im?.width || 0, im?.height || 0)}`;
+            hist[key] = (hist[key] || 0) + 1;
+          }
+      });
+    const info = { ua: navigator.userAgent, lowmem: LOWMEM, maxTex: renderer.capabilities.maxTextureSize, mem: renderer.info.memory, hist };
+    fetch('http://localhost:8790/report?' + encodeURIComponent(JSON.stringify(info)), { mode: 'no-cors' }).catch(() => {});
+  }, 3000);
+}
 if (LOWMEM) {
   freeAfterUpload([streetscape.group, city.group, sealife.group, signboards.group, stickers.group, landmarks.group, ...Object.values(STAGE.locs).map((L) => L.group)]);
   clearSmoothCache();

@@ -295,17 +295,20 @@ function colorsIn(g, x0, y0, x1, y1) {
   // 地のざらつき（地の色に近い点のばらつき）
   let s2 = 0;
   let n2 = 0;
+  // （1点ごとに配列を作らない：読みこみ中のメモリのむだを減らす。計算は前と同じ）
+  const [br, bgg, bb] = bg.c;
+  const bm = (br + bgg + bb) / 3;
+  const near = (i) => Math.abs(d[i] - br) + Math.abs(d[i + 1] - bgg) + Math.abs(d[i + 2] - bb) < 48;
   for (let i = 0; i < d.length; i += 4) {
-    const c = [d[i], d[i + 1], d[i + 2]];
-    if (dist(c, bg.c) < 48) {
-      s2 += (c[0] + c[1] + c[2]) / 3 - (bg.c[0] + bg.c[1] + bg.c[2]) / 3;
+    if (near(i)) {
+      s2 += (d[i] + d[i + 1] + d[i + 2]) / 3 - bm;
       n2++;
     }
   }
   let v = 0;
+  const mean = s2 / Math.max(1, n2);
   for (let i = 0; i < d.length; i += 4) {
-    const c = [d[i], d[i + 1], d[i + 2]];
-    if (dist(c, bg.c) < 48) v += ((c[0] + c[1] + c[2]) / 3 - (bg.c[0] + bg.c[1] + bg.c[2]) / 3 - s2 / Math.max(1, n2)) ** 2;
+    if (near(i)) v += ((d[i] + d[i + 1] + d[i + 2]) / 3 - bm - mean) ** 2;
   }
   const grain = Math.min(14, Math.sqrt(v / Math.max(1, n2)));
   const fgC = fg ? fg.c : (bg.c[0] + bg.c[1] + bg.c[2]) / 3 > 128 ? [20, 20, 20] : [245, 240, 225];
@@ -396,7 +399,7 @@ function paintPart(g, W, H, part, sample, edge) {
 function repaintImage(img, spec) {
   const w0 = img.width;
   const h0 = img.height;
-  const k = Math.max(1, Math.min(4, Math.floor((LOWMEM ? 512 : 1024) / Math.max(w0, h0)))); // スマホは小さめに描く
+  const k = Math.max(1, Math.min(4, Math.floor((LOWMEM ? 384 : 1024) / Math.max(w0, h0)))); // スマホは小さめに描く
   const W = w0 * k;
   const H = h0 * k;
   const c = document.createElement('canvas');

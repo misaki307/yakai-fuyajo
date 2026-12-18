@@ -278,8 +278,16 @@ export async function buildSeaLife(scene, { mobile = false, reefSpots = [] } = {
           im.setMatrixAt(i, m4);
           orb.set([f.rad / f.k, f.w, f.ph, f.bob / f.k], i * 4);
         });
-        im.geometry = im.geometry.clone(); // 区画ごとに aOrbit がちがうので、形は区画ごとに持つ（頂点は共有されない分だけ少し増える）
-        im.geometry.setAttribute('aOrbit', new THREE.InstancedBufferAttribute(orb, 4));
+        // 区画ごとに aOrbit がちがうので、形（BufferGeometry）は区画ごとに持つ。
+        // 頂点（位置・法線・UV など）は同じ配列を共有する（2026-12-19：以前は区画ごとにまるごと複製していて、メモリを多く使っていた）
+        const g = new THREE.BufferGeometry();
+        for (const [k, a] of Object.entries(s.geo.attributes)) g.setAttribute(k, a);
+        g.setIndex(s.geo.index);
+        for (const gr of s.geo.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+        g.morphAttributes = s.geo.morphAttributes;
+        g.morphTargetsRelative = s.geo.morphTargetsRelative;
+        g.setAttribute('aOrbit', new THREE.InstancedBufferAttribute(orb, 4));
+        im.geometry = g;
         im.frustumCulled = false;
         im.visible = false;
         group.add(im);
@@ -298,8 +306,8 @@ export async function buildSeaLife(scene, { mobile = false, reefSpots = [] } = {
   const SHRIMP = ['shrimp_red', 'shrimp_blue', 'shrimp_yellow', 'shrimp_panda'];
   const fishLists = {};
   const crawlLists = {};
-  const fishMax = mobile ? 220 : 560; // 2026-12-18「小魚やエビをもっと」→ 約1.7倍 // 群生地の小魚（通りの群れは別）
-  const shrimpMax = mobile ? 200 : 520;
+  const fishMax = mobile ? 110 : 560; // 2026-12-18「小魚やエビをもっと」→ 約1.7倍 // 群生地の小魚（通りの群れは別）
+  const shrimpMax = mobile ? 100 : 520; // スマホはメモリが少ないので少なめ（2026-12-19）
   let nf = 0;
   let ns = 0;
   const spots = [...reefSpots].sort(() => r() - 0.5);
@@ -323,7 +331,7 @@ export async function buildSeaLife(scene, { mobile = false, reefSpots = [] } = {
   // 1つの群れの子は、同じ向き・同じくらいの速さで、少しずつずれて回る（群れに見えるように）
   const ALL_FISH = ['clownfish', 'gold_surgeon', 'neon_wrasse', 'blue_tang', 'yellow_boxfish'];
   const GENRE_OF = { roji: 'roji', kyaba: 'kanraku', host: 'kanraku', snack: 'kanraku', dj: 'ongaku', konbini: 'life', jutaku: 'life', taxi: 'odori', highway: 'odori' };
-  const schools = mobile ? 130 : 340;
+  const schools = mobile ? 65 : 340;
   let nStreet = 0;
   for (let q = 0; q < schools; q++) {
     // 6割はエリアの中の道、4割は街じゅうのどこか（エリアの中心から外れた通り・スタート地点のまわりにも）
@@ -368,7 +376,7 @@ export async function buildSeaLife(scene, { mobile = false, reefSpots = [] } = {
       (crawlLists[key] ||= []).push({ x: sx, y: (TOWN.isInPlaza(sx, sz) ? 0.25 : TOWN.seabedY(sx, sz)) + 0.03, z: sz, k: rand(3.2, 4.1), rad: rand(0.2, 1.1), w: (r() < 0.5 ? -1 : 1) * rand(0.08, 0.22), ph: r() * 6.28, bob: 0 });
     }
   };
-  const streetShrimp = mobile ? 80 : 240;
+  const streetShrimp = mobile ? 40 : 240;
   for (let q = 0, t = 0; q < streetShrimp && t < streetShrimp * 20; t++) {
     const x = rand(B.xMin + 20, B.xMax - 20);
     const z = rand(B.zMin + 20, B.zMax - 20);

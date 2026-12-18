@@ -14,7 +14,7 @@ const params = new URLSearchParams(location.search);
 export const LOWMEM = matchMedia('(pointer: coarse)').matches || params.has('mobile');
 const PHONE = LOWMEM && Math.min(screen.width, screen.height) <= 600;
 // 模型の絵のいちばん長い辺（px）。スマホ 512・タブレット 1024・パソコンは制限なし
-export const TEX_MAX = !LOWMEM ? Infinity : PHONE || params.has('mobile') ? 512 : 1024;
+export const TEX_MAX = !LOWMEM ? Infinity : params.has('tex') ? +params.get('tex') : PHONE || params.has('mobile') ? 256 : 1024; // ?tex=512 で試せる（2026-12-19 スマホ 512→256）
 // 画面へ送る絵の上限。配信画面（640×360・何度も描きかえる）を毎回縮めずにすむよう、1024 にしておく
 const SEND_MAX = !LOWMEM ? Infinity : 1024;
 
@@ -93,7 +93,7 @@ const DOT = typeof document !== 'undefined' ? Object.assign(document.createEleme
 const handled = new WeakSet();
 export function freeAfterUpload(roots) {
   if (!LOWMEM) return;
-  const pending = new Map(); // 絵の元（Source）→ まだ送っていないテクスチャ
+  const pending = new Map(); // 絵（キャンバス・ImageBitmap）→ まだ送っていないテクスチャ
   for (const root of roots) {
     root?.traverse((o) => {
       // ---- 形 ----
@@ -122,22 +122,28 @@ export function freeAfterUpload(roots) {
           if (!t || !t.isTexture || t.userData.live || t.isDataTexture || t.isRenderTargetTexture || t.isVideoTexture || t.isCompressedTexture) continue;
           const im = t.image;
           if (!(im instanceof HTMLCanvasElement || (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap))) continue;
-          if (!pending.has(t.source)) pending.set(t.source, new Set());
-          pending.get(t.source).add(t);
+          if (!pending.has(im)) pending.set(im, new Set());
+          pending.get(im).add(t);
         }
       }
     });
   }
-  for (const [src, texs] of pending) {
-    if (handled.has(src)) continue;
-    handled.add(src);
-    for (const t of texs) {
+  for (const [im, texs] of pending) {
+    if (handled.has(im)) continue;
+    handled.add(im);
+    const all = [...texs];
+    for (const t of all) {
       const prev = t.onUpdate;
       t.onUpdate = function (tex) {
         prev?.call(this, tex);
         t.onUpdate = prev || null;
         texs.delete(t);
-        if (texs.size === 0 && src.data !== DOT) src.data = DOT; // ImageBitmap は close しない（ほかで使っているかもしれないので、手放すだけ）
+        if (texs.size) return;
+        // この絵を使うテクスチャが、ぜんぶ画面へ送り終えた → 手元の絵を手放す
+        for (const u of all) if (u.source.data === im) u.source.data = DOT;
+        // キャンバスは 1×1 に縮めて、すぐにメモリを返す（Safari はキャンバスのメモリを、片づけ（GC）まで持ちつづけるので）
+        // ImageBitmap は close しない（ほかで使っているかもしれないので、手放すだけ）
+        if (im instanceof HTMLCanvasElement) im.width = im.height = 1;
       };
     }
   }
