@@ -14,7 +14,7 @@ const params = new URLSearchParams(location.search);
 export const LOWMEM = matchMedia('(pointer: coarse)').matches || params.has('mobile');
 const PHONE = LOWMEM && Math.min(screen.width, screen.height) <= 600;
 // 模型の絵のいちばん長い辺（px）。スマホ 512・タブレット 1024・パソコンは制限なし
-export const TEX_MAX = !LOWMEM ? Infinity : params.has('tex') ? +params.get('tex') : PHONE || params.has('mobile') ? 512 : 1024; // ?tex=256 で試せる（2026-12-19 256 にしたら画質が悪く、メモリはほとんど減らなかったので 512 に戻した）
+export const TEX_MAX = !LOWMEM ? Infinity : params.has('tex') ? +params.get('tex') : PHONE || params.has('mobile') ? 256 : 1024; // ?tex=512 で試せる（2026-12-19 512 だと iPhone 15 で落ちた。256 なら開けた）
 // 画面へ送る絵の上限。配信画面（640×360・何度も描きかえる）を毎回縮めずにすむよう、1024 にしておく
 const SEND_MAX = !LOWMEM ? Infinity : 1024;
 
