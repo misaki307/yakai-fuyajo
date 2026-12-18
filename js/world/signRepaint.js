@@ -399,7 +399,7 @@ function paintPart(g, W, H, part, sample, edge) {
 function repaintImage(img, spec) {
   const w0 = img.width;
   const h0 = img.height;
-  const k = Math.max(1, Math.min(4, Math.floor((LOWMEM ? 384 : 1024) / Math.max(w0, h0)))); // スマホは小さめに描く
+  const k = Math.max(1, Math.min(4, Math.floor((LOWMEM ? 512 : 1024) / Math.max(w0, h0)))); // スマホは小さめに描く
   const W = w0 * k;
   const H = h0 * k;
   const c = document.createElement('canvas');

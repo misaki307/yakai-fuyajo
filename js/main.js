@@ -183,7 +183,7 @@ const camera = new THREE.PerspectiveCamera(fovFor(innerWidth / innerHeight), inn
 
 // 画面の高さに応じてドットの大きさを決める（だいたい縦300ドット前後）
 // シーンを描く解像度（画面の何倍か）。1 = 画面のCSSピクセルと同じ。大きいほどなめらか・重い
-const SCENE_RES = () => Math.min(devicePixelRatio || 1, TOUCH ? 1.0 : 1.25);
+const SCENE_RES = () => Math.min(devicePixelRatio || 1, TOUCH ? 1.5 : 1.25); // スマホは画面が細かいので 1.5（1.0 だと粗かった。2026-12-19）
 const pipe = new RetroPipeline(renderer, { pixelSize: 1 });
 pipe.setSize(innerWidth * SCENE_RES(), innerHeight * SCENE_RES());
 
