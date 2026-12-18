@@ -11,6 +11,7 @@
 //    fg / bg: 色を決めうち / col: 'edge'（枠の色）・'fg'・色
 // =============================================================
 import * as THREE from 'three';
+import { LOWMEM } from '../lowmem.js';
 import { fillSign, fillSignColumn, measureSign } from './signFont.js';
 
 // かざぐるまに無い漢字の言いかえ（長いものから）
@@ -395,7 +396,7 @@ function paintPart(g, W, H, part, sample, edge) {
 function repaintImage(img, spec) {
   const w0 = img.width;
   const h0 = img.height;
-  const k = Math.max(1, Math.min(4, Math.floor(1024 / Math.max(w0, h0))));
+  const k = Math.max(1, Math.min(4, Math.floor((LOWMEM ? 512 : 1024) / Math.max(w0, h0)))); // スマホは小さめに描く
   const W = w0 * k;
   const H = h0 * k;
   const c = document.createElement('canvas');
@@ -452,7 +453,7 @@ export function repaintSigns(root, kit) {
           tex.repeat.copy(src.repeat);
           tex.channel = src.channel;
           done.set(key, tex);
-          repainted.push([key, src.image, cv]);
+          if (!LOWMEM) repainted.push([key, src.image, cv]); // 確かめ用（スマホでは元の絵を持ちつづけない）
         } catch (e) {
           console.warn('[signRepaint] 描き直せなかった', key, e);
           continue;

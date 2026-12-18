@@ -8,6 +8,11 @@
 // =============================================================
 const PHONE_MAX = 600;
 
+// ホーム画面のアイコンから開いたとき（ブラウザの枠がない＝もう全画面）
+export function isStandalone() {
+  return matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+}
+
 export function isPhone() {
   return Math.min(innerWidth, innerHeight) <= PHONE_MAX;
 }
@@ -49,7 +54,13 @@ export function setupPhoneLayout(touch) {
 
 // 「潜る」を押したとき（指で押したときにしか全画面にできない）：全画面 → 横に固定。できないブラウザ（iPhone の Safari など）では何もしない
 export function enterLandscape() {
-  if (!isPhone() || !document.fullscreenEnabled || document.fullscreenElement) return;
+  if (!isPhone()) return;
+  // ホーム画面から開いたときは、もう全画面。横に固定だけ（できる端末だけ）
+  if (isStandalone()) {
+    screen.orientation?.lock?.('landscape')?.catch?.(() => {});
+    return;
+  }
+  if (!document.fullscreenEnabled || document.fullscreenElement) return;
   try {
     document.documentElement
       .requestFullscreen({ navigationUI: 'hide' })

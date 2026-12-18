@@ -6,13 +6,18 @@
 //  対象は 64×64 の画像だけ（看板・ロゴなど絵のある画像はそのまま）
 // =============================================================
 import * as THREE from 'three';
+import { LOWMEM } from '../lowmem.js';
 
-const OUT = 256; // 作り直した画像の大きさ
-const BLUR = 7; // ぼかしの半径（256px のとき）。大きいほどムラがやわらかい
+const OUT = LOWMEM ? 128 : 256; // 作り直した画像の大きさ（スマホは小さく）
+const BLUR = LOWMEM ? 4 : 7; // ぼかしの半径（256px のとき）。大きいほどムラがやわらかい
 const FLATTEN = 0.35; // ムラを平均の色へ寄せる割合（0 = そのまま）
 const GRAIN = 7; // 細かい粒の強さ（0〜255）
 
 const cache = new Map(); // 元の画像 → 作り直した画像
+// 読みこみが終わったら、控えを捨てる（スマホのメモリ節約。lowmem.js から呼ぶ）
+export function clearSmoothCache() {
+  cache.clear();
+}
 const texCache = new WeakMap(); // 元のテクスチャ → 作り直したテクスチャ（map と emissiveMap で同じものを使う）
 
 export function isBlocky(tex) {

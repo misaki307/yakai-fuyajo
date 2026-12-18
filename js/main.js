@@ -3,13 +3,16 @@
 //  URLの後ろに付けられるオプション：
 //    ?kiosk=1   展示モード（保存しない／放置で自動観察＋タイトルに戻る）
 //    ?time=3.6  夜の時刻を指定して始める（0〜5）
+//    ?mobile    パソコンでスマホ版をためす（絵を小さく・横画面の並び。lowmem.js）
 // =============================================================
+import { LOWMEM, capTextures, freeAfterUpload, reloadOnContextRestore } from './lowmem.js'; // スマホのメモリ節約（いちばん先に読む）
 import * as THREE from 'three';
 import { AREAS, areaById } from './data/areas.js';
 import { CREATURES, NOTE_KEYS, foodById, SPECIES_LIST, FOODS } from './data/creatures.js';
 import { TITLES } from './data/residents.js';
 import { RetroPipeline } from './world/retroPipeline.js';
 import { buildStreamScreens } from './world/streamScreen.js';
+import { clearSmoothCache } from './world/smoothTex.js';
 import { loadStage, STAGE, DOORS, EMBEDS, LINKS, locAt, locById, areaAt, sceneCovers, embedAt, collideWorld, heightRange, exteriorTop } from './world/stage.js';
 import { buildCity } from './world/city.js';
 import { buildStreetscape } from './world/streetscape.js';
@@ -51,7 +54,7 @@ import { ControlsGuide } from './ui/guide.js';
 
 const params = new URLSearchParams(location.search);
 const KIOSK = params.has('kiosk');
-const TOUCH = matchMedia('(pointer: coarse)').matches;
+const TOUCH = LOWMEM; // 指で触る端末（?mobile でパソコンからスマホ版をためせる。lowmem.js）
 setupPhoneLayout(TOUCH); // スマホは横画面用に並べかえる・縦なら「横にしてね」（js/ui/phoneLayout.js）
 const IDLE_TO_DEMO = KIOSK ? 40 : 75; // 何秒さわらないと自動観察になるか
 const NIGHT_SECONDS = 30 * 60; // 0:00→5:00 を現実の何秒で進めるか
@@ -79,6 +82,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 const RES = () => Math.min(devicePixelRatio || 1, TOUCH ? 1.5 : 2);
 renderer.setPixelRatio(RES());
 renderer.setSize(innerWidth, innerHeight, false);
+capTextures(renderer); // スマホは絵を小さくして画面へ送る
+reloadOnContextRestore(canvas); // スマホ：WebGL が切れて戻ったら読みなおす（控えを捨てているので）
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#0f4452');
@@ -1788,6 +1793,11 @@ function frame(now) {
   }
   pipe.render(scene, camera, dt);
   requestAnimationFrame(frame);
+}
+// スマホ：動かない街の形と絵は、画面へ送ったら手元の控えを捨てる（メモリ節約。lowmem.js）
+if (LOWMEM) {
+  freeAfterUpload([streetscape.group, city.group, sealife.group, signboards.group, stickers.group, landmarks.group, ...Object.values(STAGE.locs).map((L) => L.group)]);
+  clearSmoothCache();
 }
 requestAnimationFrame(frame);
 

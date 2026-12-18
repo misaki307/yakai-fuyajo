@@ -4,6 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#050816">
+  <!-- ホーム画面に追加したとき：ブラウザの枠なしで、ゲームだけを全画面で開く（アイコンは assets/icon） -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="夜海不夜城">
+  <link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="assets/icon/favicon.png">
   <title>夜海不夜城</title>
   <!-- フォントも three.js もPC内の vendor/ から読む（会場のネットが切れても動く） -->
   <link rel="preload" href="vendor/fonts/DotGothic16-Regular.ttf" as="font" type="font/ttf" crossorigin>

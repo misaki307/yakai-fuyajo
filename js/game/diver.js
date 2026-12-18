@@ -7,6 +7,7 @@
 //  ・タンクのクラゲ（8コマ）は Blender と同じ速さ（9フレームに1コマ、24fps）でコマ送り
 // =============================================================
 import * as THREE from 'three';
+import { LOWMEM } from '../lowmem.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const LENGTH = 1.5; // 頭からひれの先まで（m）
@@ -65,7 +66,7 @@ export class Diver {
     });
     // 色：ピンクをやめて黄色に（2026-12-15）。体・バイザーの顔・タンクのクラゲの絵を差しかえる（絵は tools/diver_yellow.py で作る）
     const swaps = [
-      [(m) => m.map && !/Visor|Tank/.test(m.name), 'diver_body_yellow.jpg'],
+      [(m) => m.map && !/Visor|Tank/.test(m.name), LOWMEM ? 'diver_body_yellow_1k.jpg' : 'diver_body_yellow.jpg'], // スマホは小さい絵（4096 → 1024）
       [(m) => /Visor/.test(m.name), 'diver_visor_yellow.png'],
       [(m) => /jellyfish/.test(m.name), 'diver_tank_yellow.png'],
     ];

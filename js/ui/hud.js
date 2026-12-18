@@ -7,6 +7,7 @@ import { createToolbar, makeButton, icon } from './yk-buttons.mjs';
 import { RESIDENTS } from '../data/residents.js';
 
 import { TownMap, MAP_ASPECT } from './minimap.js';
+import { isStandalone } from './phoneLayout.js';
 import { YakaiNeonUI } from './neon.js';
 
 // ネオンUIの画像（assets/yakai-ui/）：生き物の種類 → イラスト、施設 → 背景
@@ -76,7 +77,7 @@ export class Hud {
         fullscreen: () => toggleFullscreen(),
       },
     });
-    if (!document.fullscreenEnabled) this.toolbar.buttons.get('fullscreen')?.remove();
+    if (!document.fullscreenEnabled || isStandalone()) this.toolbar.buttons.get('fullscreen')?.remove(); // 全画面にできない／ホーム画面から開いて、もう全画面
     // エサ：押すとエサを選ぶパネル（food-picker.js）が開く。選んだら画面の好きな場所をクリックして投げる（G キーで、さっきのエサを前へ）
     {
       const fb = makeButton('feed', { label: 'エサ', sub: 'FEED', key: 'G', kind: 'plain', onClick: (e) => {

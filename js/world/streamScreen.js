@@ -226,6 +226,7 @@ function makeCanvas(w, h) {
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
+  tex.userData.live = true; // 遊んでいる間ずっと描きかえる（lowmem.js で手放さない）
   return { c, g: c.getContext('2d'), tex };
 }
 
